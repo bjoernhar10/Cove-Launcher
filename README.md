@@ -68,6 +68,9 @@ No ads, no social feed, no account of its own.
   last 14 days. Achievements come from the stores, plus Cove's own and those of plugins.
 - **Statistics:** click your profile at the bottom left for your playtime per month and weekday,
   most played games, genres, stores, streaks and longest sessions, for all time or one year.
+  "Your year" gathers one year on its own page.
+- **From Playnite and GOG Galaxy:** playtime, favourites, collections and status. Cove only fills
+  what is still empty and never deletes. Settings, General.
 - **What should I play?** One game from your library at random, new to you or one to pick back
   up, by length or from a collection.
 - **News and patch notes:** every game page has the developers' announcements and patch notes

@@ -43,6 +43,9 @@ import type {
   GameShortcuts,
   ImportPreview,
   ImportResult,
+  LibraryImportKind,
+  LibraryImportPreview,
+  LibraryImportResult,
   StorageOverview,
   PriceAlert,
   PluginInfo,
@@ -159,6 +162,10 @@ export interface CoveCommands {
   data_import_pick: { args: NoArgs; result: ImportPreview | null };
   /** Merges an export into this Cove (never deletes); settings only with `settings`. */
   data_import: { args: { path: string; settings: boolean }; result: ImportResult };
+  /** The user picks a Playnite library folder or a GOG Galaxy database. Null when cancelled. */
+  library_import_pick: { args: { kind: LibraryImportKind }; result: LibraryImportPreview | null };
+  /** Applies a preview: raises playtime, fills empty status and rating, adds favourites and collections. */
+  library_import_apply: { args: { path: string; kind: LibraryImportKind }; result: LibraryImportResult };
   /** Games added to Heroic by hand and Lutris' Wine and Linux games. */
   launchers_scan: { args: NoArgs; result: ExternalGame[] };
   /** Adds the chosen ones with their Wine prefix, Wine build and playtime; returns the new game ids. */

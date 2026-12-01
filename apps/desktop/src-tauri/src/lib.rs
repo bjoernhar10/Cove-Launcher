@@ -22,8 +22,10 @@ mod folders;
 mod fps;
 mod free_games;
 mod gamepad;
+mod importer;
 mod launcher;
 mod librarysync;
+mod litedb;
 mod models;
 mod mods;
 mod mover;
@@ -167,6 +169,8 @@ macro_rules! cove_handlers {
             $crate::commands::data_export,
             $crate::commands::data_import_pick,
             $crate::commands::data_import,
+            $crate::commands::library_import_pick,
+            $crate::commands::library_import_apply,
             $crate::commands::launchers_scan,
             $crate::commands::launchers_import,
             $crate::commands::mods_list,

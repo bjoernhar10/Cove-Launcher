@@ -58,6 +58,10 @@ export const routes = [
             path: "stats",
             lazy: async () => ({ Component: (await import("./pages/StatsPage.tsx")).StatsPage }),
           },
+          {
+            path: "year",
+            lazy: async () => ({ Component: (await import("./pages/YearPage.tsx")).YearPage }),
+          },
           { path: "settings", element: <Navigate to="/settings/general" replace /> },
           {
             path: "settings/:tab",

@@ -327,6 +327,14 @@ async fn library_flow_with_frontend_payloads() {
     assert_eq!(stats["months"].as_array().map(Vec::len), Some(12));
     let year: Value = invoke(&app, "stats_overview", json!({ "year": 2026 }));
     assert_eq!(year["year"], 2026);
+    assert!(year["finishedGames"].as_array().is_some());
+    let missing = invoke_raw(
+        &app,
+        "library_import_apply",
+        json!({ "path": "/missing/games.db", "kind": "playnite" }),
+    )
+    .unwrap_err();
+    assert_eq!(missing["kind"], "invalidInput");
     let _: Value = invoke(&app, "achievements_recent", json!({ "limit": 6 }));
     let running: Vec<Value> = invoke(&app, "game_running_list", json!({}));
     assert_eq!(running, Vec::<Value>::new());

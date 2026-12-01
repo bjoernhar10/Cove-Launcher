@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { api } from "../api/index.ts";
 import { GameCover } from "../components/game/GameCover.tsx";
 import { BarChart, ShareRow } from "../components/ui/BarChart.tsx";
+import { ButtonLink } from "../components/ui/Button.tsx";
 import { EmptyState, ErrorState, LoadingRegion, Skeleton } from "../components/ui/Feedback.tsx";
 import { Select } from "../components/ui/Field.tsx";
 import { Page, PageHeader, Section } from "../components/ui/Page.tsx";
@@ -172,6 +173,10 @@ export function StatsPage() {
         title={t.stats.title}
         description={t.stats.description}
         actions={
+          <div className="flex items-center gap-2">
+          <ButtonLink to="/year" variant="ghost">
+            {t.year.open}
+          </ButtonLink>
           <label className="flex items-center gap-2 text-sm text-fg-muted">
             {t.stats.range}
             <Select
@@ -181,6 +186,7 @@ export function StatsPage() {
               options={[{ value: ALL, label: t.stats.allTime }, ...choices.map((y) => ({ value: String(y), label: String(y) }))]}
             />
           </label>
+          </div>
         }
       />
       {query.status === "loading" && <StatsSkeleton />}

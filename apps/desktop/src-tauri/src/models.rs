@@ -512,6 +512,8 @@ pub struct PlayStats {
     pub achievements_unlocked: i64,
     /// Games the user marked finished (in that year).
     pub games_finished: i64,
+    /// Those games, newest finish date first.
+    pub finished_games: Vec<FinishedGame>,
     pub months: Vec<StatsMonth>,
     pub weekdays: Vec<i64>,
     pub top_games: Vec<StatsGame>,
@@ -541,6 +543,14 @@ pub struct StatsGame {
     pub game: Game,
     pub minutes: i64,
     pub session_count: i64,
+}
+
+/// A library game the user marked finished.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FinishedGame {
+    pub game: Game,
+    pub finished_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1467,6 +1477,39 @@ pub struct ImportResult {
     pub collections_added: usize,
     pub wishlist_added: usize,
     pub settings: bool,
+}
+
+/// Which other launcher a library import reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LibraryImportKind {
+    Playnite,
+    GogGalaxy,
+}
+
+/// What Cove would take from Playnite or GOG Galaxy. Nothing is written yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryImportPreview {
+    pub kind: LibraryImportKind,
+    pub path: String,
+    /// Games found in the other launcher (hidden ones are left out).
+    pub found: usize,
+    /// Library games that would gain playtime, a favourite, a status, a rating or a collection.
+    pub updated: usize,
+    /// Store games Cove would add because they are not in the library yet.
+    pub added: usize,
+    /// Games with nothing new to take, or no store id to add them by.
+    pub skipped: usize,
+}
+
+/// What the import actually changed. Cove never deletes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryImportResult {
+    pub updated: usize,
+    pub added: usize,
+    pub skipped: usize,
 }
 
 /// Where a shortcut to a game goes.

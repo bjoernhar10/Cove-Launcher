@@ -30,6 +30,9 @@ import type {
   GameTweaks,
   GameUpdateInfo,
   ImportPreview,
+  LibraryImportKind,
+  LibraryImportPreview,
+  LibraryImportResult,
   InstallTarget,
   ItchGame,
   LaunchVia,
@@ -336,6 +339,10 @@ export interface FakeCore {
   importFile: ImportPreview | null;
   /** Imports run (`data_import`). */
   imports: { path: string; settings: boolean }[];
+  /** What `library_import_pick` returns; null = cancelled. */
+  launcherImport: LibraryImportPreview | null;
+  /** Launcher imports run (`library_import_apply`). */
+  launcherImports: { path: string; kind: LibraryImportKind }[];
   /** Measured sizes per game id (`storage_overview`); installed games without one are "unknown". */
   gameSizes: Record<string, number>;
   /** Linux game tools that are installed. */
@@ -435,6 +442,9 @@ export function fakeStats(library: LibraryItem[], year: number | null): PlayStat
     longestSession: first ? { gameId: first.item.game.id, title: first.item.game.title, minutes: 254, startedAt: "2026-11-02T18:40:00Z" } : null,
     achievementsUnlocked: played.reduce((sum, p) => sum + p.item.entry.achievements.unlocked, 0),
     gamesFinished: library.filter((i) => i.entry.playStatus === "finished").length,
+    finishedGames: library
+      .filter((i) => i.entry.playStatus === "finished")
+      .map((i) => ({ game: i.game, finishedAt: "2026-11-20T12:00:00Z" })),
     months,
     weekdays: WEEKDAYS.map((w) => Math.round((tracked * w) / sumOf(WEEKDAYS))),
     topGames: played.slice(0, 10).map(({ item, minutes }, i) => ({ game: item.game, minutes, sessionCount: 24 - i * 2 })),
@@ -503,6 +513,8 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
     openedScreenshots: [],
     modPick: null,
     imports: [],
+    launcherImport: null,
+    launcherImports: [],
     gameSizes: {},
     openedUrls: [],
     itchExtras: [],
@@ -943,6 +955,12 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
     data_import: ({ path, settings }) => {
       core.imports.push({ path, settings });
       return { gamesAdded: 1, gamesUpdated: 2, gamesSkipped: 3, sessionsAdded: 4, collectionsAdded: 0, wishlistAdded: 0, settings };
+    },
+    library_import_pick: ({ kind }) => (core.launcherImport === null ? null : { ...core.launcherImport, kind }),
+    library_import_apply: ({ path, kind }): LibraryImportResult => {
+      core.launcherImports.push({ path, kind });
+      const preview = core.launcherImport;
+      return { updated: preview?.updated ?? 0, added: preview?.added ?? 0, skipped: preview?.skipped ?? 0 };
     },
     game_shortcuts: ({ gameId }) => {
       require(gameId);

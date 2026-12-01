@@ -20,6 +20,7 @@ import { Field, Input, Select, SettingRow, Switch } from "../../components/ui/Fi
 import { Page } from "../../components/ui/Page.tsx";
 import { useCatalogStatus } from "../../hooks/useCatalog.ts";
 import { DataTransfer } from "../../features/DataTransfer.tsx";
+import { LibraryImport } from "../../features/LibraryImport.tsx";
 import { SunshineStreaming } from "../../features/SunshineStreaming.tsx";
 import { AccountsTab } from "./AccountsTab.tsx";
 import { PluginsTab } from "./PluginsTab.tsx";
@@ -125,6 +126,7 @@ function GeneralTab() {
         )}
       </Group>
       <DataTransfer />
+      <LibraryImport />
       <SunshineStreaming />
     </Panel>
   );

@@ -196,6 +196,65 @@ pub async fn data_import(
     Ok(result)
 }
 
+/// The user picks a Playnite folder or a GOG Galaxy database. Nothing is written yet.
+#[tauri::command]
+pub async fn library_import_pick<R: Runtime>(
+    state: State<'_, AppState>,
+    app: AppHandle<R>,
+    kind: crate::models::LibraryImportKind,
+) -> AppResult<Option<crate::models::LibraryImportPreview>> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut dialog = app.dialog().file();
+    match kind {
+        crate::models::LibraryImportKind::Playnite => {
+            if let Some(dir) = crate::importer::playnite::default_dir() {
+                dialog = dialog.set_directory(dir);
+            }
+            dialog.pick_folder(move |picked| {
+                let _ = tx.send(picked);
+            });
+        }
+        crate::models::LibraryImportKind::GogGalaxy => {
+            if let Some(file) = crate::importer::galaxy::default_file() {
+                if let Some(dir) = file.parent() {
+                    dialog = dialog.set_directory(dir);
+                }
+            }
+            dialog
+                .add_filter("GOG Galaxy", &["db"])
+                .pick_file(move |picked| {
+                    let _ = tx.send(picked);
+                });
+        }
+    }
+    let Some(path) = rx
+        .await
+        .ok()
+        .flatten()
+        .and_then(|picked| picked.into_path().ok())
+    else {
+        return Ok(None);
+    };
+    crate::importer::preview(&state.pool, &path, kind)
+        .await
+        .map(Some)
+}
+
+/// Applies a preview. Playtime only goes up; empty status, rating and collections are filled.
+#[tauri::command]
+pub async fn library_import_apply(
+    state: State<'_, AppState>,
+    path: String,
+    kind: crate::models::LibraryImportKind,
+) -> AppResult<crate::models::LibraryImportResult> {
+    let result = crate::importer::apply(&state.pool, Path::new(&path), kind).await?;
+    if result.updated > 0 || result.added > 0 {
+        state.library_sync.changed();
+    }
+    Ok(result)
+}
+
 /// Mod changes write into the game folder: never while the game runs.
 async fn mod_game(state: &AppState, game_id: &str) -> AppResult<LibraryItem> {
     if state

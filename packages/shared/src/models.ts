@@ -274,6 +274,8 @@ export interface PlayStats {
   achievementsUnlocked: number;
   /** Games the user marked finished (in that year). */
   gamesFinished: number;
+  /** Those games, newest finish date first. */
+  finishedGames: FinishedGame[];
   /** Twelve months, oldest first: the year's months, or the last 12 for all time. */
   months: StatsMonth[];
   /** Tracked minutes per weekday, Monday first (7 entries). */
@@ -303,6 +305,12 @@ export interface StatsGame {
   game: Game;
   minutes: number;
   sessionCount: number;
+}
+
+/** A library game the user marked finished. */
+export interface FinishedGame {
+  game: Game;
+  finishedAt: IsoDateTime | null;
 }
 
 export interface StatsGenre {
@@ -458,6 +466,30 @@ export interface ImportResult {
   collectionsAdded: number;
   wishlistAdded: number;
   settings: boolean;
+}
+
+/** Which other launcher a library import reads. */
+export type LibraryImportKind = "playnite" | "gogGalaxy";
+
+/** What Cove would take from Playnite or GOG Galaxy. Nothing is written yet. */
+export interface LibraryImportPreview {
+  kind: LibraryImportKind;
+  path: string;
+  /** Games found in the other launcher (hidden ones are left out). */
+  found: number;
+  /** Library games that would gain playtime, a favourite, a status, a rating or a collection. */
+  updated: number;
+  /** Store games Cove would add because they are not in the library yet. */
+  added: number;
+  /** Games with nothing new to take, or no store id to add them by. */
+  skipped: number;
+}
+
+/** What the import actually changed. Cove never deletes. */
+export interface LibraryImportResult {
+  updated: number;
+  added: number;
+  skipped: number;
 }
 
 /** Where a shortcut to a game goes: the desktop, or the app menu (Linux), Start menu (Windows), `~/Applications` (macOS). */

@@ -1243,6 +1243,30 @@
       ],
       "type": "string"
     },
+    "FinishedGame": {
+      "additionalProperties": false,
+      "description": "A library game the user marked finished.",
+      "properties": {
+        "finishedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/IsoDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "game": {
+          "$ref": "#/definitions/Game"
+        }
+      },
+      "required": [
+        "game",
+        "finishedAt"
+      ],
+      "type": "object"
+    },
     "FolderInfo": {
       "additionalProperties": false,
       "description": "A folder the user may install into (install dialog).",
@@ -2578,6 +2602,72 @@
       ],
       "type": "object"
     },
+    "LibraryImportKind": {
+      "description": "Which other launcher a library import reads.",
+      "enum": [
+        "playnite",
+        "gogGalaxy"
+      ],
+      "type": "string"
+    },
+    "LibraryImportPreview": {
+      "additionalProperties": false,
+      "description": "What Cove would take from Playnite or GOG Galaxy. Nothing is written yet.",
+      "properties": {
+        "added": {
+          "description": "Store games Cove would add because they are not in the library yet.",
+          "type": "number"
+        },
+        "found": {
+          "description": "Games found in the other launcher (hidden ones are left out).",
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/definitions/LibraryImportKind"
+        },
+        "path": {
+          "type": "string"
+        },
+        "skipped": {
+          "description": "Games with nothing new to take, or no store id to add them by.",
+          "type": "number"
+        },
+        "updated": {
+          "description": "Library games that would gain playtime, a favourite, a status, a rating or a collection.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "found",
+        "updated",
+        "added",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "LibraryImportResult": {
+      "additionalProperties": false,
+      "description": "What the import actually changed. Cove never deletes.",
+      "properties": {
+        "added": {
+          "type": "number"
+        },
+        "skipped": {
+          "type": "number"
+        },
+        "updated": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "updated",
+        "added",
+        "skipped"
+      ],
+      "type": "object"
+    },
     "LibraryItem": {
       "additionalProperties": false,
       "description": "Library entry joined with its game metadata — what list views render.",
@@ -3028,6 +3118,13 @@
           "description": "Days with at least one session.",
           "type": "number"
         },
+        "finishedGames": {
+          "description": "Those games, newest finish date first.",
+          "items": {
+            "$ref": "#/definitions/FinishedGame"
+          },
+          "type": "array"
+        },
         "gamesFinished": {
           "description": "Games the user marked finished (in that year).",
           "type": "number"
@@ -3118,6 +3215,7 @@
         "longestSession",
         "achievementsUnlocked",
         "gamesFinished",
+        "finishedGames",
         "months",
         "weekdays",
         "topGames",

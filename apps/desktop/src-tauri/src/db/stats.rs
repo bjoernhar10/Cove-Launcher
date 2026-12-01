@@ -12,8 +12,8 @@ use sqlx::SqlitePool;
 use crate::db::library;
 use crate::error::AppResult;
 use crate::models::{
-    LibraryItem, PlayStats, StatsGame, StatsGenre, StatsMonth, StatsSession, StatsStore,
-    StoreSource,
+    FinishedGame, LibraryItem, PlayStats, StatsGame, StatsGenre, StatsMonth, StatsSession,
+    StatsStore, StoreSource,
 };
 
 const TOP_GAMES: usize = 10;
@@ -113,15 +113,7 @@ pub async fn overview(
     .fetch_one(pool)
     .await?;
 
-    // Library games marked finished (in that year).
-    let games_finished: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM game_progress p JOIN library_entries e ON e.game_id = p.game_id \
-         WHERE p.status = 'finished' AND (? IS NULL OR substr(p.finished_at, 1, 4) = ?)",
-    )
-    .bind(year.map(|y| y.to_string()))
-    .bind(year.map(|y| y.to_string()))
-    .fetch_one(pool)
-    .await?;
+    let finished_games = finished_games(pool, year, &in_library).await?;
 
     Ok(PlayStats {
         year,
@@ -133,13 +125,47 @@ pub async fn overview(
         longest_streak_days: longest_streak(&days),
         longest_session,
         achievements_unlocked,
-        games_finished,
+        games_finished: i64::try_from(finished_games.len()).unwrap_or(i64::MAX),
+        finished_games,
         months: months(&in_range, year, today),
         weekdays,
         top_games,
         genres,
         stores,
     })
+}
+
+/// Library games marked finished, newest first. `year` limits `finished_at`.
+async fn finished_games(
+    pool: &SqlitePool,
+    year: Option<i32>,
+    in_library: &HashMap<&str, &LibraryItem>,
+) -> AppResult<Vec<FinishedGame>> {
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT p.game_id, p.finished_at FROM game_progress p \
+         JOIN library_entries e ON e.game_id = p.game_id \
+         WHERE p.status = 'finished' AND (?1 IS NULL OR substr(p.finished_at, 1, 4) = ?2)",
+    )
+    .bind(year.map(|y| y.to_string()))
+    .bind(year.map(|y| y.to_string()))
+    .fetch_all(pool)
+    .await?;
+    let mut games: Vec<FinishedGame> = rows
+        .into_iter()
+        .filter_map(|(id, finished_at)| {
+            let item = in_library.get(id.as_str())?;
+            Some(FinishedGame {
+                game: item.game.clone(),
+                finished_at,
+            })
+        })
+        .collect();
+    games.sort_by(|a, b| {
+        b.finished_at
+            .cmp(&a.finished_at)
+            .then_with(|| a.game.title.cmp(&b.game.title))
+    });
+    Ok(games)
 }
 
 /// The most played games with their session counts.
@@ -342,6 +368,20 @@ mod tests {
         assert_eq!(all.months[0].month, "2025-04");
         assert_eq!(all.months[8].minutes, 90);
         assert_eq!(all.top_games[0].game.title, "Tide");
+
+        crate::db::progress::set(
+            &pool,
+            &orbit,
+            Some(crate::models::PlayStatus::Finished),
+            None,
+        )
+        .await
+        .unwrap();
+        let finished = overview(&pool, Some(2026), today).await.unwrap();
+        assert_eq!(finished.games_finished, 1);
+        assert_eq!(finished.finished_games.len(), 1);
+        assert_eq!(finished.finished_games[0].game.title, "Orbit");
+        assert!(finished.finished_games[0].finished_at.is_some());
     }
 
     #[tokio::test]

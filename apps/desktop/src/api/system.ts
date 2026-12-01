@@ -1,4 +1,4 @@
-import type { AboutInfo, FolderInfo, GameTools, ImportPreview, ImportResult, SunshineStatus, UpdateCheck, UpdateProgress, UserProfile } from "@cove/shared";
+import type { AboutInfo, FolderInfo, GameTools, ImportPreview, ImportResult, LibraryImportKind, LibraryImportPreview, LibraryImportResult, SunshineStatus, UpdateCheck, UpdateProgress, UserProfile } from "@cove/shared";
 import { call, subscribe } from "./transport.ts";
 
 export function getProfile(): Promise<UserProfile> {
@@ -62,6 +62,16 @@ export function pickImport(): Promise<ImportPreview | null> {
 /** Merges an export into this Cove (never deletes anything). */
 export function importData(path: string, settings: boolean): Promise<ImportResult> {
   return call("data_import", { path, settings });
+}
+
+/** The user picks a Playnite library folder or a GOG Galaxy database. Null when cancelled. */
+export function pickLauncherImport(kind: LibraryImportKind): Promise<LibraryImportPreview | null> {
+  return call("library_import_pick", { kind });
+}
+
+/** Applies a launcher import. Playtime only goes up; empty fields are filled. */
+export function applyLauncherImport(path: string, kind: LibraryImportKind): Promise<LibraryImportResult> {
+  return call("library_import_apply", { path, kind });
 }
 
 /** Sunshine (game streaming) on this computer and how many of Cove's games are in its list. */
