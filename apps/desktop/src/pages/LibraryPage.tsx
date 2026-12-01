@@ -16,6 +16,7 @@ import { Popover, RadioOption } from "../components/ui/Popover.tsx";
 import { Segmented } from "../components/ui/Segmented.tsx";
 import { CollectionNameDialog, DeleteCollectionDialog } from "../features/CollectionDialogs.tsx";
 import { CollectionMenu, type MenuAnchor } from "../features/CollectionMenu.tsx";
+import { PLAY_STATUSES, playStatusLabel } from "../features/GameProgress.tsx";
 import { inBand, LENGTHS } from "../lib/lengths.ts";
 import { useMainVirtualizer, VIRTUALIZE_FROM } from "../hooks/useMainVirtualizer.ts";
 import { useQuery } from "../hooks/useQuery.ts";
@@ -27,6 +28,7 @@ import {
   usePreferences,
   type BuiltinGroup,
   type LengthFilter,
+  type ProgressFilter,
   type LibraryGroup,
 } from "../stores/preferences.ts";
 import { invalidateQueries } from "../stores/query.ts";
@@ -73,6 +75,29 @@ function LengthPopover({ value, onChange }: { value: LengthFilter; onChange: (va
           />
         ))}
         <p className="max-w-56 px-2 pt-2 pb-1 text-xs text-fg-muted">{t.timeToBeat.filterHint}</p>
+      </div>
+    </Popover>
+  );
+}
+
+function ProgressPopover({ value, onChange }: { value: ProgressFilter; onChange: (value: ProgressFilter) => void }) {
+  const t = useMessages();
+  const label = (option: ProgressFilter): string =>
+    option === "any" ? t.progress.anyStatus : option === "none" ? t.progress.none : playStatusLabel(t, option);
+  return (
+    <Popover label={t.progress.filter} value={value === "any" ? undefined : label(value)} active={value !== "any"} align="end">
+      <div className="flex flex-col gap-1 p-1">
+        {(["any", ...PLAY_STATUSES, "none"] as const).map((option) => (
+          <RadioOption
+            key={option}
+            name="library-progress"
+            label={label(option)}
+            checked={value === option}
+            onSelect={() => {
+              onChange(option);
+            }}
+          />
+        ))}
       </div>
     </Popover>
   );
@@ -179,6 +204,8 @@ const ListRow = memo(function ListRow({ item, onFavorite, onMenu, note }: GameRo
             <span className="block truncate text-sm font-medium text-fg">{game.title}</span>
             <span className="block truncate text-xs text-fg-subtle">
               {entry.installed ? t.library.installed : t.library.notInstalled}
+              {entry.playStatus && ` · ${playStatusLabel(t, entry.playStatus)}`}
+              {entry.rating !== null && ` · ${t.progress.stars(entry.rating)}`}
               {note && ` · ${t.notes.marker}`}
             </span>
           </span>
@@ -262,6 +289,8 @@ export function LibraryPage() {
   const setGroup = usePreferences((s) => s.setLibraryGroup);
   const length = usePreferences((s) => s.libraryLength);
   const setLength = usePreferences((s) => s.setLibraryLength);
+  const progress = usePreferences((s) => s.libraryProgress);
+  const setProgress = usePreferences((s) => s.setLibraryProgress);
   const openAddGame = useUi((s) => s.openAddGame);
   const [menu, setMenu] = useState<{ item: LibraryItem; anchor: MenuAnchor } | null>(null);
   const [naming, setNaming] = useState<{ collection: Collection | null } | null>(null);
@@ -307,10 +336,12 @@ export function LibraryPage() {
     return all.filter((i) => members.has(i.game.id));
   }, [all, group, collection]);
   const items = useMemo(() => {
-    if (length === "any") return grouped;
+    const byProgress =
+      progress === "any" ? grouped : grouped.filter((i) => (progress === "none" ? i.entry.playStatus === null : i.entry.playStatus === progress));
+    if (length === "any") return byProgress;
     const known = times.status === "success" ? times.data : {};
-    return grouped.filter((i) => inBand(i.entry.catalogId ? known[i.entry.catalogId] : undefined, length));
-  }, [grouped, length, times.status, times.data]);
+    return byProgress.filter((i) => inBand(i.entry.catalogId ? known[i.entry.catalogId] : undefined, length));
+  }, [grouped, progress, length, times.status, times.data]);
   const lengthLoading = length !== "any" && times.status === "loading";
   const counts = useMemo(() => {
     const result = {} as Record<BuiltinGroup, number>;
@@ -392,6 +423,7 @@ export function LibraryPage() {
               }).flatMap((chip, index) => (index === STATUS_GROUPS.length ? [<span key="divider" aria-hidden className="mx-2 h-5 w-px bg-border" />, chip] : [chip]))}
             </nav>
             <div className="flex shrink-0 items-center gap-2">
+              <ProgressPopover value={progress} onChange={setProgress} />
               <LengthPopover value={length} onChange={setLength} />
               <Segmented
                 label={t.library.view}

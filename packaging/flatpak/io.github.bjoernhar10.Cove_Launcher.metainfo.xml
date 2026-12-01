@@ -84,6 +84,22 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.2.0" date="2026-12-01">
+      <description>
+        <p>Track what you play, keep your games up to date and let Cove wait in the tray.</p>
+        <ul>
+          <li>Status and rating: mark games as want to play, playing, finished or abandoned and give
+          them up to five stars, on the game page and in TV mode. Filter the library by status;
+          finished games count in the statistics and stay out of "What should I play?". Both sync
+          with your other devices.</li>
+          <li>Automatic updates for GOG, Epic and Amazon games Cove installed, checked after the start,
+          every six hours and after you play. Can be switched off in the download settings.</li>
+          <li>Fixed: "Start with the system" and "Close to the tray" now work. Cove adds itself to
+          the system's autostart and keeps running in the tray, with the last played games in its
+          menu.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.1" date="2026-11-25">
       <description>
         <p>Epic, GOG and Amazon games installed by Cove stay Cove's installs after the download history

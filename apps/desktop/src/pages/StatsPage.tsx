@@ -42,7 +42,7 @@ function Overview({ stats }: { stats: PlayStats }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Tile label={t.stats.playtime}>
           {formatPlaytime(stats.totalMinutes)}
         </Tile>
@@ -50,6 +50,7 @@ function Overview({ stats }: { stats: PlayStats }) {
         <Tile label={t.stats.gamesPlayed}>{formatNumber(stats.gamesPlayed)}</Tile>
         <Tile label={t.stats.streak}>{t.stats.days(stats.longestStreakDays)}</Tile>
         <Tile label={t.stats.achievements}>{formatNumber(stats.achievementsUnlocked)}</Tile>
+        <Tile label={t.stats.finished}>{formatNumber(stats.gamesFinished)}</Tile>
       </div>
       <p className="mt-3 text-sm text-fg-muted">
         {stats.daysPlayed > 0 && t.stats.daysPlayed(stats.daysPlayed)}{" "}

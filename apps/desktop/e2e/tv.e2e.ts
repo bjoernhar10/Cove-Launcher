@@ -55,6 +55,42 @@ test.describe("TV-Modus", () => {
     await expect(page.getByRole("navigation", { name: "Bereiche" })).toBeVisible();
   });
 
+  test("Status und Sterne auf der TV-Spielseite mit dem Steuerkreuz setzen", async ({ page }) => {
+    await openCove(page, "/");
+    await page.evaluate(() => {
+      window.location.hash = "#/tv/game/game-0";
+    });
+    const status = page.getByRole("group", { name: "Status" });
+    await expect(status).toBeVisible();
+    await expect(page.locator("[data-tv-play] button")).toBeFocused();
+
+    // Down leaves the play button for the status row; confirm picks a status.
+    await pad(page, "down");
+    await expect(status.getByRole("button").first()).toBeFocused();
+    await pad(page, "right");
+    await pad(page, "right");
+    await expect(status.getByRole("button", { name: "Spiele ich gerade" })).toBeFocused();
+    await pad(page, "confirm");
+    await expect(status.getByRole("button", { name: "Spiele ich gerade" })).toHaveAttribute("aria-pressed", "true");
+
+    // Down reaches the star below; left to the first, right to the fourth.
+    await pad(page, "down");
+    const stars = page.getByRole("group", { name: "Bewertung" });
+    await expect(stars.locator(":focus")).toHaveCount(1);
+    for (let i = 0; i < 4; i += 1) await pad(page, "left");
+    await expect(stars.getByRole("button").first()).toBeFocused();
+    for (let i = 0; i < 3; i += 1) await pad(page, "right");
+    await pad(page, "confirm");
+    await expect(stars.getByRole("button", { name: "4 Sterne" })).toHaveAttribute("aria-pressed", "true");
+
+    // Both are the same values the desktop game page shows.
+    await page.evaluate(() => {
+      window.location.hash = "#/library/game-0";
+    });
+    await expect(page.getByRole("combobox", { name: "Status" })).toHaveValue("playing");
+    await expect(page.getByRole("button", { name: "4 Sterne" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("der Controller bedient auch den Desktop und schließt Dialoge", async ({ page }) => {
     await openCove(page, "/library");
     await page.getByRole("button", { name: "Spiel hinzufügen" }).click();

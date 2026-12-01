@@ -57,6 +57,9 @@ No ads, no social feed, no account of its own.
 - **Tidy:** grid or list, groups for installed games, favourites and each store, your own
   collections ("With friends", "Started" …), a length filter and a command palette (`Ctrl+K`).
   Stays smooth with thousands of games.
+- **Status and rating:** mark games as "Want to play", "Playing", "Finished" or "Abandoned" and
+  give them up to five stars. Filter the library by status; finished games count in the statistics
+  and don't come up in "What should I play?". Both can be set with the controller in TV mode too.
 - **Notes for every game:** write down where you stopped or what is left. Saved as you type, found
   by the search, shown in TV mode.
 - **Screenshots:** every game page collects the pictures from Steam, the Xbox Game Bar and the
@@ -74,7 +77,8 @@ No ads, no social feed, no account of its own.
 
 - **GOG, Epic and Amazon without their launchers:** Cove downloads, installs, updates and starts
   GOG, Epic and Amazon games itself (Windows builds through Proton on Linux), with your choice of
-  DLCs. Updates only download what changed. Games with
+  DLCs. Updates only download what changed and arrive by themselves (every six hours, never while
+  the game runs, within your download time window). Games with
   anti-cheat or a third-party launcher are left to the Epic Launcher, and Cove says so.
 - **Steam stays Steam:** Steam games install and start through Steam. If Steam isn't running, Cove
   starts it silently first, so no Steam window pops up.
@@ -128,8 +132,8 @@ No ads, no social feed, no account of its own.
   playing. A save made on Windows lands in the game's Proton prefix on a Steam Deck. Cove only sees
   its own app folder in your cloud, needs no server and no Cove account, and never overwrites a save
   without keeping a backup. When you played on two devices, Cove asks which save stays.
-- **Your library on every device:** through the same cloud, your favourites, notes, collections,
-  wishlist and playtime are the same on your PC, laptop and Steam Deck. Removing something on one
+- **Your library on every device:** through the same cloud, your favourites, notes, status and
+  ratings, collections, wishlist and playtime are the same on your PC, laptop and Steam Deck. Removing something on one
   device removes it on the others too. Launch options, folders and logins stay on each device. If
   the sync needs a new sign-in or keeps failing, the sidebar tells you.
 - **Cloud saves** of the GOG and Epic games Cove installed are synced before and after playing,
@@ -162,6 +166,8 @@ No ads, no social feed, no account of its own.
   keyboard, WCAG 2.1 AA contrast. English and German.
 - **Plugins** in plain JavaScript, isolated in a Web Worker with browser-extension-style
   permissions. Guide: [docs/plugins.md](docs/plugins.md).
+- **Starts with your computer** if you like, and keeps running in the system tray when you close
+  the window; the tray icon starts your recently played games.
 - **Updates itself** through the signed Tauri updater (Windows, macOS and AppImage; `.deb` and
   `.rpm` installs are updated by the package manager).
 

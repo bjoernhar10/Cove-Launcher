@@ -45,6 +45,16 @@ describe("pickCandidates", () => {
 });
 
 describe("pickGame", () => {
+  it("leaves out finished and abandoned games", () => {
+    const done = [
+      ...items,
+      fakeItem("done", "Done", { installed: true, playStatus: "finished" }),
+      fakeItem("quit", "Quit", { installed: true, playStatus: "abandoned" }),
+      fakeItem("later", "Later", { installed: true, playStatus: "wantToPlay" }),
+    ];
+    expect(ids(pickCandidates(done, DEFAULT_PICK, {}, [], now))).toEqual(["new", "old", "recent", "later"]);
+  });
+
   it("skips games shown recently until none are left", () => {
     const pool = items.slice(0, 3);
     expect(pickGame([], [])).toBeNull();

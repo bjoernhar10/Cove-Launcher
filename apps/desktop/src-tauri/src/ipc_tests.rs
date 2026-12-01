@@ -118,6 +118,10 @@ async fn app_with(
         ),
         host: HostEnv::detect(tmp.path().join("compat")),
         defaults: default_settings(None),
+        desktop: Arc::new(crate::desktop::Desktop::new(
+            crate::desktop::AutostartPlace::None,
+            false,
+        )),
         catalog: catalog.clone(),
         plugins: plugins.clone(),
         recommender: Arc::new(crate::recommend::Recommender::new(
@@ -1393,6 +1397,32 @@ async fn notes_library_sync_and_launch_links_accept_frontend_payloads() {
     let notes: Value = invoke(&app, "notes_list", json!({}));
     assert_eq!(notes, json!({}));
 
+    // Status and rating.
+    let item: Value = invoke(
+        &app,
+        "game_progress_set",
+        json!({ "gameId": id, "status": "finished", "rating": 4 }),
+    );
+    assert_eq!(
+        (&item["entry"]["playStatus"], &item["entry"]["rating"]),
+        (&json!("finished"), &json!(4))
+    );
+    assert!(invoke_raw(
+        &app,
+        "game_progress_set",
+        json!({ "gameId": id, "status": "done", "rating": null })
+    )
+    .is_err());
+    let item: Value = invoke(
+        &app,
+        "game_progress_set",
+        json!({ "gameId": id, "status": null, "rating": null }),
+    );
+    assert_eq!(
+        (&item["entry"]["playStatus"], &item["entry"]["rating"]),
+        (&Value::Null, &Value::Null)
+    );
+
     // Screenshots: a folder next to the game; only listed files open.
     std::fs::create_dir_all(app.tmp.path().join("Screenshots")).unwrap();
     std::fs::write(app.tmp.path().join("Screenshots/a.png"), b"png").unwrap();
@@ -1431,4 +1461,42 @@ async fn notes_library_sync_and_launch_links_accept_frontend_payloads() {
         "battlenet://Pro"
     );
     assert_eq!(updated["entry"]["launchVia"], "battleNet");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn game_updates_only_touch_cove_store_installs() {
+    use tauri::Manager;
+
+    let app = app().await;
+    let exe = app.tmp.path().join("game.exe");
+    std::fs::write(&exe, b"x").unwrap();
+    let added: LibraryItem = invoke(
+        &app,
+        "library_add_manual",
+        json!({ "input": { "title": "Harbour", "executablePath": exe.to_string_lossy(), "sizeBytes": null } }),
+    );
+    // A manual game, even one installed by Cove, is never a store update.
+    assert!(!crate::commands::auto_update_candidate(&added));
+    let mut epic = added.clone();
+    epic.entry.source = crate::models::StoreSource::Epic;
+    assert!(!crate::commands::auto_update_candidate(&epic));
+    epic.entry.installed_by_cove = true;
+    assert!(crate::commands::auto_update_candidate(&epic));
+    epic.entry.installed = false;
+    assert!(!crate::commands::auto_update_candidate(&epic));
+    let mut steam = added.clone();
+    steam.entry.source = crate::models::StoreSource::Steam;
+    steam.entry.installed_by_cove = true;
+    assert!(!crate::commands::auto_update_candidate(&steam));
+
+    let state = app.webview.state::<AppState>();
+    assert_eq!(crate::commands::check_game_updates(&state, None).await, 0);
+    let mut settings = crate::db::settings::load(&state.pool, &state.defaults)
+        .await
+        .unwrap();
+    assert!(settings.downloads.auto_update_games, "on by default");
+    settings.downloads.auto_update_games = false;
+    let saved: Value = invoke(&app, "settings_update", json!({ "settings": settings }));
+    assert_eq!(saved["downloads"]["autoUpdateGames"], false);
+    assert_eq!(crate::commands::check_game_updates(&state, None).await, 0);
 }

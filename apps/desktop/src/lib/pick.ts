@@ -42,6 +42,8 @@ export function pickCandidates(
 ): LibraryItem[] {
   const members = filters.collection ? new Set(collections.find((c) => c.id === filters.collection)?.gameIds ?? []) : null;
   return items.filter((item) => {
+    // Games the user finished or gave up on don't come up.
+    if (item.entry.playStatus === "finished" || item.entry.playStatus === "abandoned") return false;
     if (filters.installedOnly && !item.entry.installed) return false;
     if (members && !members.has(item.game.id)) return false;
     if (!matchesKind(item, filters.kind, now)) return false;

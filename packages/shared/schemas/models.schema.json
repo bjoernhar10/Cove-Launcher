@@ -20,13 +20,18 @@
         },
         "platform": {
           "$ref": "#/definitions/Platform"
+        },
+        "tray": {
+          "description": "A tray icon is shown, so closing the window can keep Cove running.",
+          "type": "boolean"
         }
       },
       "required": [
         "appVersion",
         "components",
         "platform",
-        "discord"
+        "discord",
+        "tray"
       ],
       "type": "object"
     },
@@ -1010,6 +1015,10 @@
     "DownloadSettings": {
       "additionalProperties": false,
       "properties": {
+        "autoUpdateGames": {
+          "description": "Update GOG, Epic and Amazon games Cove installed by itself.",
+          "type": "boolean"
+        },
         "bandwidthLimitBytesPerSecond": {
           "description": "Bandwidth limit in bytes/second, null = unlimited.",
           "type": [
@@ -1032,7 +1041,8 @@
         "directory",
         "bandwidthLimitBytesPerSecond",
         "maxConcurrent",
-        "schedule"
+        "schedule",
+        "autoUpdateGames"
       ],
       "type": "object"
     },
@@ -1600,7 +1610,6 @@
     },
     "GameNote": {
       "additionalProperties": false,
-      "description": "The user's own note on a game (\"where was I, what's left\").",
       "properties": {
         "text": {
           "type": "string"
@@ -1665,6 +1674,46 @@
         "deals",
         "historyLow",
         "checkedAt"
+      ],
+      "type": "object"
+    },
+    "GameProgress": {
+      "additionalProperties": false,
+      "description": "The user's status and rating of a game.",
+      "properties": {
+        "finishedAt": {
+          "description": "When it was marked finished.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rating": {
+          "description": "1 to 5 stars.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PlayStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "rating",
+        "finishedAt",
+        "updatedAt"
       ],
       "type": "object"
     },
@@ -2474,8 +2523,26 @@
         "matchStatus": {
           "$ref": "#/definitions/MatchStatus"
         },
+        "playStatus": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PlayStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The user's own status (\"Durchgespielt\" …)."
+        },
         "playtimeMinutes": {
           "type": "number"
+        },
+        "rating": {
+          "description": "The user's rating, 1 to 5 stars.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "source": {
           "$ref": "#/definitions/StoreSource"
@@ -2505,7 +2572,9 @@
         "catalogId",
         "matchStatus",
         "launchVia",
-        "installedByCove"
+        "installedByCove",
+        "playStatus",
+        "rating"
       ],
       "type": "object"
     },
@@ -2959,6 +3028,10 @@
           "description": "Days with at least one session.",
           "type": "number"
         },
+        "gamesFinished": {
+          "description": "Games the user marked finished (in that year).",
+          "type": "number"
+        },
         "gamesPlayed": {
           "description": "Games with playtime in the range.",
           "type": "number"
@@ -3044,6 +3117,7 @@
         "longestStreakDays",
         "longestSession",
         "achievementsUnlocked",
+        "gamesFinished",
         "months",
         "weekdays",
         "topGames",
@@ -3051,6 +3125,16 @@
         "stores"
       ],
       "type": "object"
+    },
+    "PlayStatus": {
+      "description": "Where the user is with a game (their own status, not the store's).",
+      "enum": [
+        "wantToPlay",
+        "playing",
+        "finished",
+        "abandoned"
+      ],
+      "type": "string"
     },
     "PlaytimeDay": {
       "additionalProperties": false,

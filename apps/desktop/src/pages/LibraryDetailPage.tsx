@@ -14,6 +14,7 @@ import { SaveBackups } from "../features/SaveBackups.tsx";
 import { SaveSync } from "../features/SaveSync.tsx";
 import { FpsHistory } from "../features/FpsHistory.tsx";
 import { GameNotes } from "../features/GameNotes.tsx";
+import { GameProgress } from "../features/GameProgress.tsx";
 import { GameScreenshots } from "../features/GameScreenshots.tsx";
 import { ProtonRating } from "../features/ProtonRating.tsx";
 import { TimeToBeat } from "../features/TimeToBeat.tsx";
@@ -91,6 +92,7 @@ function Overview({ item }: { item: LibraryItem }) {
           )}
         </section>
         <div className="flex flex-col gap-8">
+          <GameProgress item={item} />
           {detectPlatform() === "linux" && <ProtonRating item={item} />}
           {entry.catalogId && <TimeToBeat catalogId={entry.catalogId} />}
           <section aria-label={t.game.info}>

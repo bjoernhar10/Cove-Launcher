@@ -136,6 +136,8 @@ export function fakeItem(id: string, title: string, overrides: Partial<LibraryIt
       matchStatus: "none",
       launchVia: null,
       installedByCove: false,
+      playStatus: null,
+      rating: null,
       ...overrides,
     },
   };
@@ -152,7 +154,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   general: { startInTvMode: false, language: "de", launchOnStartup: false, minimizeToTray: false, startPage: "home", discordStatus: false },
   appearance: { theme: "dark", accent: "blue" },
   library: { scanFolders: [], scanOnStartup: false, gameFolders: ["/home/u/Games"], steamSilentStart: true, epicCloudSaves: true, gogCloudSaves: true, defaultProton: "latest", useUmu: true },
-  downloads: { directory: "/home/u/Games", bandwidthLimitBytesPerSecond: null, maxConcurrent: 1, schedule: { enabled: false, from: "01:00", until: "07:00" } },
+  downloads: { directory: "/home/u/Games", bandwidthLimitBytesPerSecond: null, maxConcurrent: 1, schedule: { enabled: false, from: "01:00", until: "07:00" }, autoUpdateGames: true },
   catalog: { useCoveService: true },
   backups: { enabled: true, directory: "", keep: 10, librarySync: true },
   emulators: { romFolders: [] },
@@ -432,6 +434,7 @@ export function fakeStats(library: LibraryItem[], year: number | null): PlayStat
     longestStreakDays: played.length > 0 ? 6 : 0,
     longestSession: first ? { gameId: first.item.game.id, title: first.item.game.title, minutes: 254, startedAt: "2026-11-02T18:40:00Z" } : null,
     achievementsUnlocked: played.reduce((sum, p) => sum + p.item.entry.achievements.unlocked, 0),
+    gamesFinished: library.filter((i) => i.entry.playStatus === "finished").length,
     months,
     weekdays: WEEKDAYS.map((w) => Math.round((tracked * w) / sumOf(WEEKDAYS))),
     topGames: played.slice(0, 10).map(({ item, minutes }, i) => ({ game: item.game, minutes, sessionCount: 24 - i * 2 })),
@@ -833,6 +836,14 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
       core.notes[gameId] = { text: trimmed, updatedAt: new Date().toISOString() };
       return core.notes[gameId];
     },
+    game_progress_set: ({ gameId, status, rating }) => {
+      const item = core.library.find((i) => i.game.id === gameId) ?? reject("notInLibrary", `${gameId} ist nicht in der Bibliothek.`);
+      if (rating !== null && (rating < 1 || rating > 5 || !Number.isInteger(rating))) {
+        reject("invalidInput", "Die Bewertung geht von 1 bis 5 Sternen.");
+      }
+      item.entry = { ...item.entry, playStatus: status, rating };
+      return item;
+    },
     game_fps_logs: ({ gameId }) => core.fpsLogs[gameId] ?? [],
     game_fps_logs_clear: ({ gameId }) => {
       core.fpsLogs[gameId] = [];
@@ -1199,6 +1210,7 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
       appVersion: "0.1.0",
       platform: "linux",
       discord: true,
+      tray: true,
       components: [
         { name: "core", version: "0.1.0", status: "running" },
         { name: "connectors", version: "0.1.0", status: "idle" },

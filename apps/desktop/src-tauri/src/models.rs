@@ -306,6 +306,10 @@ pub struct LibraryEntry {
     pub launch_via: Option<LaunchVia>,
     /// Installed by Cove's download manager: Cove may move and uninstall it.
     pub installed_by_cove: bool,
+    /// The user's own status ("Durchgespielt" …).
+    pub play_status: Option<PlayStatus>,
+    /// The user's rating, 1 to 5 stars.
+    pub rating: Option<i64>,
 }
 
 /// How a game is started, shown per game ("Direkt", "Über Steam" …).
@@ -506,6 +510,8 @@ pub struct PlayStats {
     pub longest_streak_days: i64,
     pub longest_session: Option<StatsSession>,
     pub achievements_unlocked: i64,
+    /// Games the user marked finished (in that year).
+    pub games_finished: i64,
     pub months: Vec<StatsMonth>,
     pub weekdays: Vec<i64>,
     pub top_games: Vec<StatsGame>,
@@ -872,6 +878,8 @@ pub struct AboutInfo {
     pub platform: Platform,
     /// This build can show the Discord status (it knows Cove's Discord application).
     pub discord: bool,
+    /// A tray icon is shown, so closing the window can keep Cove running.
+    pub tray: bool,
 }
 
 // ───────────── settings ─────────────
@@ -942,6 +950,9 @@ pub struct DownloadSettings {
     /// Downloads only run inside this daily time window.
     #[serde(default)]
     pub schedule: DownloadSchedule,
+    /// Update GOG, Epic and Amazon games Cove installed by itself.
+    #[serde(default = "default_true")]
+    pub auto_update_games: bool,
 }
 
 /// A daily time window for downloads, in local time ("HH:MM"). `until` before
@@ -2007,6 +2018,49 @@ pub struct LibrarySyncStatus {
     pub last_synced_at: Option<String>,
     /// Why the last sync failed (user-facing); null = it worked.
     pub problem: Option<String>,
+}
+
+/// Where the user is with a game (their own status, not the store's).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlayStatus {
+    WantToPlay,
+    Playing,
+    Finished,
+    Abandoned,
+}
+
+impl PlayStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::WantToPlay => "wantToPlay",
+            Self::Playing => "playing",
+            Self::Finished => "finished",
+            Self::Abandoned => "abandoned",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "wantToPlay" => Some(Self::WantToPlay),
+            "playing" => Some(Self::Playing),
+            "finished" => Some(Self::Finished),
+            "abandoned" => Some(Self::Abandoned),
+            _ => None,
+        }
+    }
+}
+
+/// The user's status and rating of a game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameProgress {
+    pub status: Option<PlayStatus>,
+    /// 1 to 5 stars.
+    pub rating: Option<i64>,
+    /// When it was marked finished.
+    pub finished_at: Option<String>,
+    pub updated_at: String,
 }
 
 /// The user's own note on a game.

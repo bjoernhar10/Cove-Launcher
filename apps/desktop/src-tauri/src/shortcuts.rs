@@ -399,7 +399,7 @@ fn write_icns(_square: &image::RgbaImage, _path: &Path) -> Result<(), String> {
 }
 
 /// One argument of a desktop entry's `Exec` key (quoted when needed, `%` doubled).
-fn exec_arg(arg: &str) -> String {
+pub(crate) fn exec_arg(arg: &str) -> String {
     const RESERVED: &[char] = &[
         ' ', '\t', '\n', '"', '\'', '\\', '>', '<', '~', '|', '&', ';', '$', '*', '?', '#', '(',
         ')', '`',

@@ -185,7 +185,14 @@ export interface LibraryEntry {
   launchVia: LaunchVia | null;
   /** Installed by Cove's download manager: Cove may move and uninstall it. */
   installedByCove: boolean;
+  /** The user's own status ("Durchgespielt" …). */
+  playStatus: PlayStatus | null;
+  /** The user's rating, 1 to 5 stars. */
+  rating: number | null;
 }
+
+/** Where the user is with a game (their own status, not the store's). */
+export type PlayStatus = "wantToPlay" | "playing" | "finished" | "abandoned";
 
 /** How a game is started: by Cove itself or through a store client. */
 export type LaunchVia =
@@ -265,6 +272,8 @@ export interface PlayStats {
   longestStreakDays: number;
   longestSession: StatsSession | null;
   achievementsUnlocked: number;
+  /** Games the user marked finished (in that year). */
+  gamesFinished: number;
   /** Twelve months, oldest first: the year's months, or the last 12 for all time. */
   months: StatsMonth[];
   /** Tracked minutes per weekday, Monday first (7 entries). */
@@ -1117,6 +1126,8 @@ export interface DownloadSettings {
   maxConcurrent: number;
   /** Downloads only run inside this daily time window. */
   schedule: DownloadSchedule;
+  /** Update GOG, Epic and Amazon games Cove installed by itself. */
+  autoUpdateGames: boolean;
 }
 
 /** A daily window in local time ("HH:MM"); `until` before `from` goes over midnight, the same time means all day. */
@@ -1334,6 +1345,8 @@ export interface AboutInfo {
   platform: Platform;
   /** This build can show the Discord status (it knows Cove's Discord application). */
   discord: boolean;
+  /** A tray icon is shown, so closing the window can keep Cove running. */
+  tray: boolean;
 }
 
 // ───────────── Cove catalogue proxy (services/catalog-proxy) ─────────────
@@ -1530,6 +1543,16 @@ export interface LibrarySyncStatus {
 }
 
 /** The user's own note on a game ("where was I, what's left"). */
+/** The user's status and rating of a game. */
+export interface GameProgress {
+  status: PlayStatus | null;
+  /** 1 to 5 stars. */
+  rating: number | null;
+  /** When it was marked finished. */
+  finishedAt: string | null;
+  updatedAt: string;
+}
+
 export interface GameNote {
   text: string;
   updatedAt: string;

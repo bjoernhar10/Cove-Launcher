@@ -7,6 +7,7 @@ pub mod collections;
 pub mod downloads;
 pub mod library;
 pub mod notes;
+pub mod progress;
 pub mod sessions;
 pub mod settings;
 pub mod sources;

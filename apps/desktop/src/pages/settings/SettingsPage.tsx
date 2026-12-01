@@ -97,9 +97,15 @@ function GeneralTab() {
             }}
           />
         </SettingRow>
-        <SettingRow title={t.settings.tray} description={t.settings.trayHint}>
+        <SettingRow
+          title={t.settings.tray}
+          description={
+            about.status === "success" && !about.data.tray ? t.settings.trayUnavailable : t.settings.trayHint
+          }
+        >
           <Switch
             label={t.settings.tray}
+            disabled={about.status === "success" && !about.data.tray}
             checked={g.minimizeToTray}
             onChange={(minimizeToTray) => {
               set({ minimizeToTray });
@@ -645,6 +651,17 @@ function DownloadsTab() {
                 { value: "2", label: "2" },
                 { value: "3", label: "3" },
               ]}
+            />
+          </SettingRow>
+        </Group>
+        <Group>
+          <SettingRow title={t.settings.autoUpdateGames} description={t.settings.autoUpdateGamesHint}>
+            <Switch
+              label={t.settings.autoUpdateGames}
+              checked={d.autoUpdateGames}
+              onChange={(autoUpdateGames) => {
+                set({ autoUpdateGames });
+              }}
             />
           </SettingRow>
         </Group>

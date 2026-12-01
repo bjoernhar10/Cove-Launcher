@@ -60,7 +60,8 @@ or Dropbox:
   computer that saved them and the game's title. It also reads your account's e-mail address or name to
   show which account is connected.
 - **Library sync** (on by default once a cloud is connected, can be switched off under Settings → Saves):
-  Cove also stores one file with your favourites, notes, collections, wishlist (with target prices) and
+  Cove also stores one file with your favourites, notes, your status and rating of each game,
+  collections, wishlist (with target prices) and
   your play sessions (game, start, duration), so your other computers show the same. Games are named by
   store and store id, or by title for games you added yourself. Launch options, folders and logins are
   not part of it.

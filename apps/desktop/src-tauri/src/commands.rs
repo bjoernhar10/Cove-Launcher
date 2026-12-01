@@ -463,6 +463,72 @@ pub async fn library_playtime(
 
 pub const PRICE_ALERT: &str = "price-alert";
 
+/// How often installed games are checked for updates (`downloads.autoUpdateGames`).
+pub const GAME_UPDATES_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
+/// A game Cove updates by itself: a GOG, Epic or Amazon game it installed.
+pub fn auto_update_candidate(item: &LibraryItem) -> bool {
+    item.entry.installed
+        && item.entry.installed_by_cove
+        && matches!(
+            item.entry.source,
+            StoreSource::Gog | StoreSource::Epic | StoreSource::Amazon
+        )
+}
+
+/// GOG, Epic and Amazon games Cove installed: a newer build is queued as an
+/// update (the download schedule applies). Running, moving or downloading
+/// games wait: `only` checks one game again after its session. Store errors
+/// (no login, offline) only skip that game.
+pub async fn check_game_updates(state: &AppState, only: Option<&str>) -> usize {
+    let enabled = db::settings::load(&state.pool, &state.defaults)
+        .await
+        .is_ok_and(|s| s.downloads.auto_update_games);
+    if !enabled {
+        return 0;
+    }
+    let Ok(items) = db::library::list(&state.pool).await else {
+        return 0;
+    };
+    let running: std::collections::HashSet<String> = state
+        .launcher
+        .running()
+        .into_iter()
+        .map(|r| r.game_id)
+        .collect();
+    let mut queued = 0;
+    for item in items
+        .iter()
+        .filter(|i| auto_update_candidate(i))
+        .filter(|i| only.is_none_or(|id| id == i.game.id))
+    {
+        let game_id = item.game.id.as_str();
+        if running.contains(game_id)
+            || state.mover.is_moving(game_id)
+            || db::downloads::has_unfinished(&state.pool, game_id)
+                .await
+                .unwrap_or(true)
+        {
+            continue;
+        }
+        match state.downloads.check_update(game_id).await {
+            Ok(info) if info.available => match update_game(state, game_id, None).await {
+                Ok(()) => {
+                    eprintln!(
+                        "[cove] Update für {}: {} → {}",
+                        item.game.title, info.installed_version, info.latest_version
+                    );
+                    queued += 1;
+                }
+                Err(error) => eprintln!("[cove] Update für {}: {error}", item.game.title),
+            },
+            Ok(_) => {}
+            Err(error) => eprintln!("[cove] Update-Prüfung für {}: {error}", item.game.title),
+        }
+    }
+    queued
+}
+
 /// Checks the wishlist's prices and announces alerts (in the app and as a
 /// desktop notification). `forced` checks even with alerts switched off.
 pub async fn check_prices<R: tauri::Runtime>(
@@ -1336,6 +1402,13 @@ pub async fn settings_update(
     settings: AppSettings,
 ) -> AppResult<AppSettings> {
     let before = db::settings::load(&state.pool, &state.defaults).await?;
+    // The autostart entry first: when it can't be written the switch stays off.
+    if before.general.launch_on_startup != settings.general.launch_on_startup {
+        crate::desktop::set_autostart(
+            &state.desktop.autostart,
+            settings.general.launch_on_startup,
+        )?;
+    }
     db::settings::save(&state.pool, &settings).await?;
     settings_changed(&state, &before, &settings).await;
     db::settings::load(&state.pool, &state.defaults).await
@@ -1357,6 +1430,21 @@ async fn settings_changed(state: &AppState, before: &AppSettings, settings: &App
     state.downloads.wake();
     if before.general.discord_status != settings.general.discord_status {
         refresh_discord(state).await;
+    }
+    state
+        .desktop
+        .set_hide_on_close(settings.general.minimize_to_tray);
+    // An import's settings (`settings_update` has written it already).
+    if before.general.launch_on_startup != settings.general.launch_on_startup {
+        if let Err(e) = crate::desktop::set_autostart(
+            &state.desktop.autostart,
+            settings.general.launch_on_startup,
+        ) {
+            eprintln!("[cove] Autostart: {e}");
+        }
+    }
+    if before.general.language != settings.general.language {
+        state.desktop.refresh();
     }
 }
 
@@ -1782,7 +1870,10 @@ pub async fn system_folder_info(path: String) -> AppResult<FolderInfo> {
 
 #[tauri::command]
 pub fn system_about(state: State<'_, AppState>) -> AboutInfo {
-    about(state.recommender.status(), state.stores.connector_status())
+    AboutInfo {
+        tray: state.desktop.tray_available(),
+        ..about(state.recommender.status(), state.stores.connector_status())
+    }
 }
 
 /// Version and service health for Settings → Über Cove. Never starts a sidecar.
@@ -1815,6 +1906,7 @@ pub fn about(recommender: SidecarStatus, connectors: SidecarStatus) -> AboutInfo
         ],
         platform: Platform::current(),
         discord: crate::discord::available(),
+        tray: false,
     }
 }
 
@@ -2275,6 +2367,20 @@ pub async fn game_note_set(
     let note = db::notes::set(&state.pool, &game_id, &text).await?;
     state.library_sync.changed();
     Ok(note)
+}
+
+/// Sets the user's status and rating of a game (both null = none).
+#[tauri::command]
+pub async fn game_progress_set(
+    state: State<'_, AppState>,
+    game_id: String,
+    status: Option<crate::models::PlayStatus>,
+    rating: Option<i64>,
+) -> AppResult<LibraryItem> {
+    db::library::require(&state.pool, &game_id).await?;
+    db::progress::set(&state.pool, &game_id, status, rating).await?;
+    state.library_sync.changed();
+    db::library::require(&state.pool, &game_id).await
 }
 
 /// Every note by game id (search and the list view's marker).

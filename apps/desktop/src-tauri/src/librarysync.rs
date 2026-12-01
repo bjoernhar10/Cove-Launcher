@@ -1,10 +1,10 @@
 //! Library sync between the user's computers through their own cloud (the
-//! save sync's connection, `savesync::cloud`): favourites, notes, collections,
-//! the wishlist and the playtime of Cove's own sessions. Launch options,
+//! save sync's connection, `savesync::cloud`): favourites, notes, status and
+//! rating, collections, the wishlist and the playtime of Cove's own sessions. Launch options,
 //! folders and logins stay on each computer.
 //!
 //! The cloud holds one file, `cove-library/v1/library.json`. Its `entries` are
-//! small keyed values (`fav|<game>`, `note|<game>`, `col|<name>`,
+//! small keyed values (`fav|<game>`, `note|<game>`, `progress|<game>`, `col|<name>`,
 //! `colgame|<game>|<name>`, `wish|<catalogue id>`), merged three ways: against
 //! the entries this computer last agreed on (`base`), a side that changed wins,
 //! and when both changed this computer wins. So a favourite removed on one
@@ -24,7 +24,9 @@ use sqlx::SqlitePool;
 
 use crate::db;
 use crate::error::AppResult;
-use crate::models::{now_iso, AppSettings, Game, LibraryItem, LibrarySyncStatus, StoreSource};
+use crate::models::{
+    now_iso, AppSettings, Game, GameProgress, LibraryItem, LibrarySyncStatus, StoreSource,
+};
 use crate::savesync::SaveSync;
 
 const FILE: &str = "cove-library/v1/library.json";
@@ -78,7 +80,7 @@ pub fn game_key(source: StoreSource, store_game_id: Option<&str>, title: &str) -
 fn key_game(key: &str) -> Option<&str> {
     let mut parts = key.splitn(3, '|');
     match (parts.next(), parts.next()) {
-        (Some("fav" | "note" | "colgame"), Some(game)) => Some(game),
+        (Some("fav" | "note" | "progress" | "colgame"), Some(game)) => Some(game),
         _ => None,
     }
 }
@@ -134,6 +136,11 @@ async fn local(pool: &SqlitePool, base: &Entries) -> AppResult<Local> {
                 format!("note|{key}"),
                 json!({ "text": note.text, "updatedAt": note.updated_at }),
             );
+        }
+    }
+    for (game_id, progress) in db::progress::all(pool).await? {
+        if let Some(key) = keys.get(&game_id) {
+            entries.insert(format!("progress|{key}"), json!(progress));
         }
     }
     let mut collections = HashMap::new();
@@ -234,6 +241,21 @@ async fn apply(pool: &SqlitePool, local: &Local, merged: &Doc) -> AppResult<bool
                     db::notes::set(pool, game_id, "").await?;
                 }
             }
+            changed = true;
+        }
+        let progress = format!("progress|{key}");
+        if wanted.get(&progress) != local.entries.get(&progress) {
+            // Unreadable (a newer Cove's value) or removed: no status.
+            let value = wanted
+                .get(&progress)
+                .and_then(|v| serde_json::from_value::<GameProgress>(v.clone()).ok())
+                .unwrap_or_else(|| GameProgress {
+                    status: None,
+                    rating: None,
+                    finished_at: None,
+                    updated_at: now_iso(),
+                });
+            db::progress::write(pool, game_id, &value).await?;
             changed = true;
         }
     }
@@ -619,6 +641,7 @@ mod tests {
     #[tokio::test]
     #[allow(clippy::too_many_lines)] // two computers through several rounds
     async fn two_computers_share_favourites_notes_collections_wishlist_and_playtime() {
+        use crate::models::PlayStatus;
         let pc = computer().await;
         let deck = computer().await;
         // The Deck doesn't have Lantern; the pc has a game only it knows.
@@ -631,6 +654,9 @@ mod tests {
         favourite(&pc, "steam-620", true).await;
         favourite(&pc, "steam-10", true).await;
         db::notes::set(&pc, "steam-620", "Chapter 6").await.unwrap();
+        db::progress::set(&pc, "steam-620", Some(PlayStatus::Playing), Some(4))
+            .await
+            .unwrap();
         let friends = db::collections::create(&pc, "Mit Freunden").await.unwrap();
         db::collections::set_game(&pc, &friends.id, "steam-620", true)
             .await
@@ -661,6 +687,14 @@ mod tests {
                 .text,
             "Chapter 6"
         );
+        let entry = db::library::require(&deck, "steam-620")
+            .await
+            .unwrap()
+            .entry;
+        assert_eq!(
+            (entry.play_status, entry.rating),
+            (Some(PlayStatus::Playing), Some(4))
+        );
         let names: Vec<String> = db::collections::list(&deck)
             .await
             .unwrap()
@@ -681,6 +715,9 @@ mod tests {
         // Deck: unfavour Portal, change the note, leave the collection, drop the wish.
         favourite(&deck, "steam-620", false).await;
         db::notes::set(&deck, "steam-620", "Chapter 7")
+            .await
+            .unwrap();
+        db::progress::set(&deck, "steam-620", Some(PlayStatus::Finished), Some(5))
             .await
             .unwrap();
         let deck_friends = db::collections::list(&deck)
@@ -709,6 +746,12 @@ mod tests {
                 .text,
             "Chapter 7"
         );
+        let progress = db::progress::get(&pc, "steam-620").await.unwrap().unwrap();
+        assert_eq!(
+            (progress.status, progress.rating),
+            (Some(PlayStatus::Finished), Some(5))
+        );
+        assert!(progress.finished_at.is_some());
         let collections = db::collections::list(&pc).await.unwrap();
         assert_eq!(collections.len(), 2);
         assert!(collections.iter().all(|c| c.game_ids.is_empty()));

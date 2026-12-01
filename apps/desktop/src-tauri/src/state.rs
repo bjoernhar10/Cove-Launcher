@@ -63,6 +63,8 @@ pub struct AppState {
     pub discord: Arc<crate::discord::Discord>,
     /// Connected controllers (TV mode).
     pub gamepads: Arc<crate::gamepad::Gamepads>,
+    /// Autostart and the tray icon.
+    pub desktop: Arc<crate::desktop::Desktop>,
 }
 
 pub fn default_settings(home: Option<&PathBuf>) -> AppSettings {
@@ -95,6 +97,7 @@ pub fn default_settings(home: Option<&PathBuf>) -> AppSettings {
             bandwidth_limit_bytes_per_second: None,
             max_concurrent: 1,
             schedule: crate::models::DownloadSchedule::default(),
+            auto_update_games: true,
         },
         catalog: CatalogSettings {
             use_cove_service: true,

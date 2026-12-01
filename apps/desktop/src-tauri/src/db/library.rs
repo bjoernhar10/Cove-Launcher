@@ -10,7 +10,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::{
     now_iso, AchievementProgress, CompatibilityTool, EnvVar, Game, GameArtwork, GameId, ImageRef,
     LaunchOptions, LibraryEntry, LibraryItem, LibraryUpdate, ManualGameInput, MatchCandidate,
-    MatchStatus, Platform, StoreSource,
+    MatchStatus, Platform, PlayStatus, StoreSource,
 };
 
 #[derive(Debug, FromRow)]
@@ -109,6 +109,8 @@ struct EntryRow {
     catalog_id: Option<String>,
     match_status: String,
     installed_by_cove: bool,
+    play_status: Option<String>,
+    rating: Option<i64>,
 }
 
 impl EntryRow {
@@ -159,6 +161,8 @@ impl EntryRow {
                 match_status: MatchStatus::parse(&self.match_status),
                 launch_via,
                 installed_by_cove: self.installed_by_cove,
+                play_status: self.play_status.as_deref().and_then(PlayStatus::parse),
+                rating: self.rating,
             },
             game,
         })
@@ -178,7 +182,9 @@ fn select_entries(filter: &str) -> String {
            (SELECT COUNT(*) FROM user_achievements u WHERE u.game_id = g.id) AS achievements_unlocked, \
            (e.cove_install_path IS NOT NULL AND e.cove_install_path = e.install_path \
              OR EXISTS (SELECT 1 FROM downloads d WHERE d.game_id = g.id AND d.status = 'completed' \
-             AND d.install_path = e.install_path)) AS installed_by_cove \
+             AND d.install_path = e.install_path)) AS installed_by_cove, \
+           (SELECT p.status FROM game_progress p WHERE p.game_id = g.id) AS play_status, \
+           (SELECT p.rating FROM game_progress p WHERE p.game_id = g.id) AS rating \
          FROM library_entries e JOIN games g ON g.id = e.game_id {filter}"
     )
 }

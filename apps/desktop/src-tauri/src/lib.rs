@@ -11,6 +11,7 @@ mod catalog;
 mod commands;
 mod cove_achievements;
 mod db;
+mod desktop;
 mod discord;
 mod downloads;
 mod emulators;
@@ -176,6 +177,7 @@ macro_rules! cove_handlers {
             $crate::commands::mods_remove,
             $crate::commands::game_note,
             $crate::commands::game_note_set,
+            $crate::commands::game_progress_set,
             $crate::commands::notes_list,
             $crate::commands::game_screenshots,
             $crate::commands::screenshot_open,
@@ -280,6 +282,7 @@ fn init_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>> 
         tauri::async_runtime::spawn(async move {
             if let Some(state) = discord_handle.try_state::<AppState>() {
                 commands::refresh_discord(&state).await;
+                state.desktop.refresh();
             }
         });
         let _ = handle.emit(GAME_STATE_CHANGED, event);
@@ -362,6 +365,13 @@ fn init_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>> 
         ),
         discord: Arc::new(discord::Discord::default()),
         gamepads: Arc::new(gamepad::Gamepads::default()),
+        desktop: Arc::new(desktop::Desktop::new(
+            desktop::AutostartPlace::detect(
+                host.home.as_deref(),
+                app.path().config_dir().ok().as_deref(),
+            ),
+            false,
+        )),
         proton,
         library_sync: build_library_sync(app, &pool, &defaults, &save_sync),
         screenshots: Arc::new(screenshots::Screenshots::new(
@@ -414,6 +424,20 @@ fn watch_prices<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     });
 }
 
+/// Five minutes after the start and every six hours: updates for the GOG,
+/// Epic and Amazon games Cove installed.
+fn watch_game_updates<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+        loop {
+            if let Some(state) = app.try_state::<AppState>() {
+                commands::check_game_updates(&state, None).await;
+            }
+            tokio::time::sleep(commands::GAME_UPDATES_EVERY).await;
+        }
+    });
+}
+
 /// A few minutes after the start and then every few hours: new free games
 /// (Epic, GOG) as desktop notifications.
 fn watch_free_games<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
@@ -445,6 +469,8 @@ fn after_session<R: tauri::Runtime>(app: &tauri::AppHandle<R>, game_id: String) 
         if let Err(error) = state.fps.collect(&game_id).await {
             eprintln!("[cove] FPS-Log von {game_id}: {error}");
         }
+        // An update that waited for the game to close.
+        commands::check_game_updates(&state, Some(&game_id)).await;
     });
 }
 
@@ -744,6 +770,8 @@ fn single_instance<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     let mut builder = tauri_plugin_single_instance::Builder::new().callback(|app, args, _cwd| {
         if let Some(game_id) = shortcuts::launch_arg(&args) {
             commands::launch_from_shortcut(app.clone(), game_id);
+        } else if args.iter().any(|a| a == desktop::AUTOSTART_ARG) {
+            // The system's autostart while Cove already runs: stay as it is.
         } else if let Some(window) = app.get_webview_window("main") {
             let _ = window.unminimize();
             let _ = window.show();
@@ -757,6 +785,37 @@ fn single_instance<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
         builder = builder.dbus_id(id);
     }
     builder.build()
+}
+
+/// Tray icon, closing into the tray, the autostart entry and the window: the
+/// window starts hidden (`visible: false`) so an autostart can stay in the tray.
+fn start_desktop(
+    app: &tauri::App,
+    desktop: &Arc<desktop::Desktop>,
+    general: &models::GeneralSettings,
+    args: &[String],
+) {
+    desktop.set_hide_on_close(general.minimize_to_tray);
+    desktop::install_tray(app.handle(), desktop);
+    if let Err(e) = desktop::set_autostart(&desktop.autostart, general.launch_on_startup) {
+        eprintln!("[cove] Autostart: {e}");
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let close = desktop.clone();
+        let hidden = window.clone();
+        window.on_window_event(move |event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if close.hides_on_close() {
+                    api.prevent_close();
+                    let _ = hidden.hide();
+                }
+            }
+        });
+    }
+    let autostarted = args.iter().any(|a| a == desktop::AUTOSTART_ARG);
+    if !(autostarted && desktop.hides_on_close()) {
+        desktop::show_main(app.handle());
+    }
 }
 
 /// Builds and runs the Tauri application.
@@ -817,6 +876,10 @@ pub fn run() {
             };
             let downloads = state.downloads.clone();
             let gamepads = state.gamepads.clone();
+            let desktop = state.desktop.clone();
+            let general =
+                tauri::async_runtime::block_on(db::settings::load(&state.pool, &state.defaults))
+                    .map_or_else(|_| state.defaults.general.clone(), |s| s.general);
             tauri::async_runtime::spawn(
                 state
                     .library_sync
@@ -830,8 +893,10 @@ pub fn run() {
             keep_proton_up_to_date(app.handle().clone());
             watch_prices(app.handle().clone());
             watch_free_games(app.handle().clone());
+            watch_game_updates(app.handle().clone());
             gamepad::watch(app.handle().clone(), gamepads);
             let args: Vec<String> = std::env::args().collect();
+            start_desktop(app, &desktop, &general, &args);
             if let Some(game_id) = shortcuts::launch_arg(&args) {
                 commands::launch_from_shortcut(app.handle().clone(), game_id);
             }

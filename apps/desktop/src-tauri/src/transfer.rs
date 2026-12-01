@@ -44,6 +44,17 @@ pub struct ExportFile {
     /// Older exports have none.
     #[serde(default)]
     notes: Vec<ExportedNote>,
+    /// Status and rating per game (older exports have none).
+    #[serde(default)]
+    progress: Vec<ExportedProgress>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExportedProgress {
+    game_id: String,
+    #[serde(flatten)]
+    progress: crate::models::GameProgress,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -159,6 +170,11 @@ pub async fn export(pool: &SqlitePool, settings: &AppSettings) -> AppResult<Expo
             updated_at: note.updated_at,
         })
         .collect();
+    let progress = db::progress::all(pool)
+        .await?
+        .into_iter()
+        .map(|(game_id, progress)| ExportedProgress { game_id, progress })
+        .collect();
     Ok(ExportFile {
         format: FORMAT.into(),
         version: VERSION,
@@ -170,6 +186,7 @@ pub async fn export(pool: &SqlitePool, settings: &AppSettings) -> AppResult<Expo
         collections,
         wishlist,
         notes,
+        progress,
     })
 }
 
@@ -347,6 +364,25 @@ async fn import_notes(
     Ok(())
 }
 
+/// Status and rating replace this computer's only when they are newer.
+async fn import_progress(
+    pool: &SqlitePool,
+    progress: &[ExportedProgress],
+    ids: &HashMap<&str, String>,
+) -> AppResult<()> {
+    for exported in progress {
+        let Some(game_id) = ids.get(exported.game_id.as_str()) else {
+            continue;
+        };
+        let local = db::progress::get(pool, game_id).await?;
+        if local.is_some_and(|l| l.updated_at >= exported.progress.updated_at) {
+            continue;
+        }
+        db::progress::write(pool, game_id, &exported.progress).await?;
+    }
+    Ok(())
+}
+
 pub async fn import(
     pool: &SqlitePool,
     file: &ExportFile,
@@ -446,6 +482,7 @@ pub async fn import(
     }
 
     import_notes(pool, &file.notes, &ids).await?;
+    import_progress(pool, &file.progress, &ids).await?;
 
     if with_settings {
         let settings = merged_settings(local_settings, &file.settings).ok_or_else(not_an_export)?;
@@ -544,6 +581,14 @@ mod tests {
         db::notes::set(&old, "steam-620", "Chapter 6, the turret room")
             .await
             .unwrap();
+        db::progress::set(
+            &old,
+            "steam-620",
+            Some(crate::models::PlayStatus::Finished),
+            Some(5),
+        )
+        .await
+        .unwrap();
         let mut settings = defaults.clone();
         settings.general.language = "en".into();
         settings.downloads.directory = "/old/computer/Games".into();
@@ -602,6 +647,12 @@ mod tests {
                 .text,
             "Chapter 6, the turret room"
         );
+        let progress = db::progress::get(&new, "steam-620").await.unwrap().unwrap();
+        assert_eq!(
+            (progress.status, progress.rating),
+            (Some(crate::models::PlayStatus::Finished), Some(5))
+        );
+        assert!(progress.finished_at.is_some());
         let collections = db::collections::list(&new).await.unwrap();
         assert_eq!(collections[0].name, "Mit Freunden");
         assert_eq!(collections[0].game_ids.len(), 2);

@@ -23,6 +23,7 @@ import type {
   ModInfo,
   NewsItem,
   PlaytimeStats,
+  PlayStatus,
   PrefixAction,
   PrefixInfo,
   ProtonRating,
@@ -135,6 +136,11 @@ export function note(gameId: GameId): Promise<GameNote | null> {
 /** Stores the note; an empty one is removed. */
 export function setNote(gameId: GameId, text: string): Promise<GameNote | null> {
   return call("game_note_set", { gameId, text });
+}
+
+/** Sets the user's status and rating (both null = none). */
+export function setProgress(gameId: GameId, status: PlayStatus | null, rating: number | null): Promise<LibraryItem> {
+  return call("game_progress_set", { gameId, status, rating });
 }
 
 /** Every note by game id. */

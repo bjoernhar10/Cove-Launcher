@@ -193,6 +193,7 @@ pub(crate) mod tests {
                 bandwidth_limit_bytes_per_second: None,
                 max_concurrent: 1,
                 schedule: crate::models::DownloadSchedule::default(),
+                auto_update_games: true,
             },
             catalog: CatalogSettings {
                 use_cove_service: true,

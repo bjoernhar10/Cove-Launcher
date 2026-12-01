@@ -13,7 +13,7 @@ beforeEach(() => {
     fakeItem("tidewater", "Tidewater"),
     fakeItem("orbit", "Orbit", { installed: false, executablePath: null, installPath: null, lastPlayedAt: null, playtimeMinutes: 0 }),
   ]);
-  usePreferences.setState({ accent: "blue", sidebarCollapsed: false, libraryView: "grid", libraryGroup: "all" });
+  usePreferences.setState({ accent: "blue", sidebarCollapsed: false, libraryView: "grid", libraryGroup: "all", libraryLength: "any", libraryProgress: "any" });
 });
 
 /** "Installieren" is enabled once the folder was checked. */
@@ -1142,6 +1142,39 @@ describe("Notes", () => {
     await waitFor(() => {
       expect(core.notes.tidewater).toBeUndefined();
     });
+  });
+});
+
+describe("Progress and rating", () => {
+  it("sets status and stars on the game page and filters the library by status", async () => {
+    renderAt("/library/tidewater");
+    const status = await screen.findByRole("combobox", { name: "Status" });
+    fireEvent.change(status, { target: { value: "finished" } });
+    fireEvent.click(screen.getByRole("button", { name: "4 Sterne" }));
+    await waitFor(() => {
+      const entry = core.library.find((i) => i.game.id === "tidewater")?.entry;
+      expect([entry?.playStatus, entry?.rating]).toEqual(["finished", 4]);
+    });
+    expect(await screen.findByRole("button", { name: "4 Sterne", pressed: true })).toBeDefined();
+    // The same rating again removes it.
+    fireEvent.click(screen.getByRole("button", { name: "4 Sterne" }));
+    await waitFor(() => {
+      expect(core.library.find((i) => i.game.id === "tidewater")?.entry.rating).toBeNull();
+    });
+  });
+
+  it("shows only games with the chosen status", async () => {
+    const tidewater = core.library.find((i) => i.game.id === "tidewater");
+    if (tidewater) tidewater.entry.playStatus = "playing";
+    renderAt("/library");
+    fireEvent.click(await screen.findByRole("button", { name: /Fortschritt/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Spiele ich gerade" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Liste" }));
+    const table = await screen.findByRole("table");
+    await waitFor(() => {
+      expect(within(table).getAllByRole("row")).toHaveLength(2);
+    });
+    expect(within(table).getByText(/· Spiele ich gerade/)).toBeDefined();
   });
 });
 

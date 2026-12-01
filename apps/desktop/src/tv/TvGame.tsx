@@ -13,6 +13,7 @@ import { useMessages } from "../i18n/index.ts";
 import { formatPlaytime, formatRelative } from "../lib/format.ts";
 import { invalidateQueries } from "../stores/query.ts";
 import { errorMessage, toast } from "../stores/toasts.ts";
+import { TvProgress } from "./TvProgress.tsx";
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -91,6 +92,7 @@ export function TvGame() {
         <Fact label={t.tv.lastPlayed} value={entry.lastPlayedAt ? formatRelative(entry.lastPlayedAt) : "–"} />
         <Fact label={t.tv.achievements} value={entry.achievements.total > 0 ? `${String(entry.achievements.unlocked)} / ${String(entry.achievements.total)}` : "–"} />
       </div>
+      <TvProgress item={item} />
       {note.data && (
         <section aria-labelledby="tv-note" className="rounded-xl border border-border p-4">
           <h2 id="tv-note" className="text-sm text-fg-muted">

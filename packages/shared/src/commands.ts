@@ -22,6 +22,7 @@ import type {
   ManualGameInput,
   PlaytimeStats,
   PlayStats,
+  PlayStatus,
   GamepadInfo,
   GamepadInput,
   WishlistItem,
@@ -177,6 +178,11 @@ export interface CoveCommands {
   game_note: { args: { gameId: GameId }; result: GameNote | null };
   /** Stores the note; an empty one is removed (null). */
   game_note_set: { args: { gameId: GameId; text: string }; result: GameNote | null };
+  /** Sets the user's status and rating of a game (both null = none). */
+  game_progress_set: {
+    args: { gameId: GameId; status: PlayStatus | null; rating: number | null };
+    result: LibraryItem;
+  };
   /** Every note by game id (search, the list view's marker). */
   notes_list: { args: NoArgs; result: Record<GameId, GameNote> };
   /** The game's screenshots (Steam, Xbox Game Bar, its own folder), newest first. */

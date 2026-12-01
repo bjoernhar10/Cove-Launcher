@@ -113,6 +113,16 @@ pub async fn overview(
     .fetch_one(pool)
     .await?;
 
+    // Library games marked finished (in that year).
+    let games_finished: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM game_progress p JOIN library_entries e ON e.game_id = p.game_id \
+         WHERE p.status = 'finished' AND (? IS NULL OR substr(p.finished_at, 1, 4) = ?)",
+    )
+    .bind(year.map(|y| y.to_string()))
+    .bind(year.map(|y| y.to_string()))
+    .fetch_one(pool)
+    .await?;
+
     Ok(PlayStats {
         year,
         years,
@@ -123,6 +133,7 @@ pub async fn overview(
         longest_streak_days: longest_streak(&days),
         longest_session,
         achievements_unlocked,
+        games_finished,
         months: months(&in_range, year, today),
         weekdays,
         top_games,

@@ -1,4 +1,4 @@
-import type { AccentColor, CollectionId, StoreSource } from "@cove/shared";
+import type { AccentColor, CollectionId, PlayStatus, StoreSource } from "@cove/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api } from "../api/index.ts";
@@ -12,6 +12,8 @@ export type LibraryGroup = BuiltinGroup | `collection:${string}`;
 
 /** Library filter by how long a game takes (main story and extras). */
 export type LengthFilter = "any" | "short" | "medium" | "long" | "veryLong";
+/** My Library's progress filter: any game, one status, or games without one. */
+export type ProgressFilter = "any" | "none" | PlayStatus;
 
 export function collectionGroup(id: CollectionId): LibraryGroup {
   return `collection:${id}`;
@@ -23,6 +25,7 @@ interface PreferencesState {
   libraryView: LibraryView;
   libraryGroup: LibraryGroup;
   libraryLength: LengthFilter;
+  libraryProgress: ProgressFilter;
   /** Statistics page: "all" or a year. */
   statsRange: string;
   setAccent: (accent: AccentColor) => void;
@@ -30,6 +33,7 @@ interface PreferencesState {
   setLibraryView: (view: LibraryView) => void;
   setLibraryGroup: (group: LibraryGroup) => void;
   setLibraryLength: (length: LengthFilter) => void;
+  setLibraryProgress: (progress: ProgressFilter) => void;
   setStatsRange: (range: string) => void;
 }
 
@@ -42,6 +46,7 @@ export const usePreferences = create<PreferencesState>()(
       libraryView: "grid",
       libraryGroup: "all",
       libraryLength: "any",
+      libraryProgress: "any",
       statsRange: "all",
       setAccent: (accent) => {
         set({ accent });
@@ -57,6 +62,9 @@ export const usePreferences = create<PreferencesState>()(
       },
       setLibraryLength: (libraryLength) => {
         set({ libraryLength });
+      },
+      setLibraryProgress: (libraryProgress) => {
+        set({ libraryProgress });
       },
       setStatsRange: (statsRange) => {
         set({ statsRange });
