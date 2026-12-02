@@ -94,8 +94,8 @@ modules:
       - type: file
         dest-filename: cove.deb
         only-arches: [x86_64]
-        url: https://github.com/bjoernhar10/Cove-Launcher/releases/download/v1.2.0/Cove_1.2.0_amd64.deb
-        sha256: 4962a0d769eb8c3e40ad5eb7106509a3ee7e674f867150dbae88168efe903126
+        url: https://github.com/bjoernhar10/Cove-Launcher/releases/download/v1.4.0/Cove_1.4.0_amd64.deb
+        sha256: d499ace9288a5c809f40903b528c3ba17c17a16353abfdc3c939c7f3101a95ad
         x-checker-data:
           type: json
           url: https://api.github.com/repos/bjoernhar10/Cove-Launcher/releases/latest
@@ -104,8 +104,8 @@ modules:
       - type: file
         dest-filename: cove.deb
         only-arches: [aarch64]
-        url: https://github.com/bjoernhar10/Cove-Launcher/releases/download/v1.2.0/Cove_1.2.0_arm64.deb
-        sha256: 2aa8acf4033215176dc5295ff71bf0e83c25854dcdd9f45fd4da8fc64a8e8dec
+        url: https://github.com/bjoernhar10/Cove-Launcher/releases/download/v1.4.0/Cove_1.4.0_arm64.deb
+        sha256: ebf2cb648cbeca132479d3689491e3c2810e0fceea568cce9df546b07c8bb1ae
         x-checker-data:
           type: json
           url: https://api.github.com/repos/bjoernhar10/Cove-Launcher/releases/latest
