@@ -8,7 +8,7 @@ use crate::error::AppResult;
 use crate::litedb::{documents, Bson, Document};
 use crate::models::StoreSource;
 
-use super::{collection_name, iso_from_millis, stars, status_of, unreadable, ForeignGame};
+use super::{collection_name, iso_from_millis, status_of, unreadable, ForeignGame};
 
 const STEAM: &str = "cb91dfc9-b977-43bf-8e70-55f46e410fab";
 const GOG: &str = "aebe8b7c-6dc3-4a66-af31-e7375c6b5e9e";
@@ -26,10 +26,7 @@ pub fn default_dir() -> Option<PathBuf> {
 pub(super) fn read(path: &Path) -> AppResult<Vec<ForeignGame>> {
     let games_db = locate(path)?;
     let bytes = std::fs::read(&games_db).map_err(|_| unreadable())?;
-    let docs = documents(&bytes);
-    if docs.is_empty() {
-        return Err(unreadable());
-    }
+    let docs = documents(&bytes).ok_or_else(unreadable)?;
     let folder = games_db.parent().unwrap_or(path);
     let categories = names(&folder.join("categories.db"));
     let statuses = names(&folder.join("completionstatuses.db"));
@@ -55,7 +52,7 @@ fn names(path: &Path) -> HashMap<String, String> {
         return HashMap::new();
     };
     let mut names = HashMap::new();
-    for doc in documents(&bytes) {
+    for doc in documents(&bytes).unwrap_or_default() {
         if let (Some(id), Some(name)) = (guid(&doc, "_id"), text(&doc, "Name")) {
             names.insert(id, name);
         }
@@ -114,10 +111,18 @@ fn game_from(
         minutes,
         favorite: flag(doc, "Favorite"),
         status,
-        rating: int(doc, "UserScore").and_then(stars),
+        rating: int(doc, "UserScore").and_then(stars_from_score),
         collections,
         last_played_at: int(doc, "LastActivity").and_then(iso_from_millis),
     })
+}
+
+/// Playnite's user score goes from 0 to 100; 0 is "no score".
+fn stars_from_score(score: i64) -> Option<i64> {
+    if !(1..=100).contains(&score) {
+        return None;
+    }
+    Some(((score * 5 + 50) / 100).clamp(1, 5))
 }
 
 fn plugin_store(
@@ -222,5 +227,14 @@ mod tests {
         assert_eq!(games[0].status, Some(crate::models::PlayStatus::Finished));
         assert_eq!(games[0].rating, Some(4));
         assert_eq!(games[0].collections, ["Rogue"]);
+    }
+
+    #[test]
+    fn scores_are_percentages() {
+        assert_eq!(stars_from_score(0), None);
+        assert_eq!(stars_from_score(3), Some(1));
+        assert_eq!(stars_from_score(50), Some(3));
+        assert_eq!(stars_from_score(100), Some(5));
+        assert_eq!(stars_from_score(101), None);
     }
 }

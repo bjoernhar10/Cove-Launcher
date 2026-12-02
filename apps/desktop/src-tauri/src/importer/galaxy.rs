@@ -58,10 +58,15 @@ pub(super) async fn read(path: &Path) -> AppResult<Vec<ForeignGame>> {
     };
     let hidden = flags(&pool, "UserReleaseProperties", "isHidden").await?;
     let dlc = flags(&pool, "ReleaseProperties", "isDlc").await?;
+    // GamePieces also knows games the account does not own (friends', the store's).
+    let owned = owned(&pool).await?;
 
     let mut games = Vec::new();
     for (key, title) in titles {
-        if hidden.contains(&key) || dlc.contains(&key) {
+        if hidden.contains(&key)
+            || dlc.contains(&key)
+            || owned.as_ref().is_some_and(|owned| !owned.contains(&key))
+        {
             continue;
         }
         let (store, store_id) = store_of(&key);
@@ -117,6 +122,18 @@ fn store_of(key: &str) -> (Option<StoreSource>, Option<String>) {
     } else {
         (store, Some(id.to_owned()))
     }
+}
+
+/// The account's games (`LibraryReleases`); `None` on an old database without it.
+async fn owned(pool: &SqlitePool) -> AppResult<Option<HashSet<String>>> {
+    if !table_exists(pool, "LibraryReleases").await? {
+        return Ok(None);
+    }
+    let keys: Vec<String> = sqlx::query_scalar("SELECT releaseKey FROM LibraryReleases")
+        .fetch_all(pool)
+        .await
+        .map_err(|_| unreadable())?;
+    Ok(Some(keys.into_iter().collect()))
 }
 
 async fn table_exists(pool: &SqlitePool, name: &str) -> AppResult<bool> {
@@ -302,8 +319,10 @@ mod tests {
             "CREATE TABLE UserReleaseTags (releaseKey TEXT, tag TEXT)",
             "CREATE TABLE UserReleaseProperties (releaseKey TEXT, isHidden INTEGER)",
             "CREATE TABLE ReleaseProperties (releaseKey TEXT, isDlc INTEGER)",
+            "CREATE TABLE LibraryReleases (id INTEGER PRIMARY KEY, releaseKey TEXT, userId INTEGER)",
+            "INSERT INTO LibraryReleases (releaseKey, userId) VALUES ('steam_10', 1), ('gog_99', 1), ('gog_7', 1)",
             "INSERT INTO GamePieceTypes (id, type) VALUES (1, 'title'), (2, 'myRating')",
-            "INSERT INTO GamePieces (releaseKey, gamePieceTypeId, value) VALUES ('steam_10', 1, '{\"title\":\"Portal\"}'), ('steam_10', 2, '{\"myRating\":5}'), ('gog_99', 1, '{\"title\":\"Hidden\"}'), ('gog_7', 1, '{\"title\":\"Extra\"}')",
+            "INSERT INTO GamePieces (releaseKey, gamePieceTypeId, value) VALUES ('steam_10', 1, '{\"title\":\"Portal\"}'), ('steam_10', 2, '{\"myRating\":5}'), ('gog_99', 1, '{\"title\":\"Hidden\"}'), ('gog_7', 1, '{\"title\":\"Extra\"}'), ('gog_5', 1, '{\"title\":\"Not mine\"}')",
             "INSERT INTO GameTimes (releaseKey, minutesInGame) VALUES ('steam_10', 40), ('steam_10', 15)",
             "INSERT INTO UserReleaseTags (releaseKey, tag) VALUES ('steam_10', 'Completed'), ('steam_10', 'Rogue')",
             "INSERT INTO UserReleaseProperties (releaseKey, isHidden) VALUES ('gog_99', 1)",

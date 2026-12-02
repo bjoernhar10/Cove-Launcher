@@ -19,4 +19,17 @@ test.describe("Statistik", () => {
     await page.reload();
     await expect(page.getByLabel("Zeitraum")).toHaveValue("2025");
   });
+
+  test("Dein Jahr: Rückblick öffnen und ein anderes Jahr wählen", async ({ page }) => {
+    await openCove(page, "/stats");
+    await page.getByRole("link", { name: "Dein Jahr" }).click();
+    const year = new Date().getFullYear();
+    await expect(page.getByRole("heading", { level: 1, name: `Dein Jahr ${String(year)}` })).toBeVisible();
+    await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
+
+    await page.getByLabel("Zeitraum").selectOption(String(year - 1));
+    await expect(page.getByRole("heading", { level: 1, name: `Dein Jahr ${String(year - 1)}` })).toBeVisible();
+    await page.getByRole("link", { name: "Zur Statistik" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Statistik" })).toBeVisible();
+  });
 });

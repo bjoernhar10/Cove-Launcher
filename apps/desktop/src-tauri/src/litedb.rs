@@ -1,16 +1,27 @@
-//! Reads documents out of a `LiteDB` 5 file (Playnite's library).
+//! Reads documents out of a `LiteDB` 4 file (data file version 7), the format
+//! Playnite keeps its library in (it stays on `LiteDB` 4 on purpose).
 //!
-//! `LiteDB` stores each document as BSON inside data-page blocks. A document
-//! that does not fit in one block continues in the next. This walks those
-//! blocks and parses the BSON. It does not write, and it does not understand
-//! indexes.
+//! The file is 4 KiB pages. Page 0 is the header ("** This is a `LiteDB` file **",
+//! version 7). Data pages hold blocks one after another: index, the first
+//! extend page (or none), length and the BSON. A document too big for its
+//! block lives in a chain of extend pages instead. This walks the data pages
+//! and parses the BSON; it does not write and does not read indexes, so it
+//! only ever sees the documents that are in the file now.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-const PAGE_SIZE: usize = 8192;
-const PAGE_HEADER: usize = 32;
+const PAGE_SIZE: usize = 4096;
+const PAGE_HEADER: usize = 25;
+const HEADER_PAGE: u8 = 1;
 const DATA_PAGE: u8 = 4;
-const BLOCK_HEADER: usize = 6;
+const EXTEND_PAGE: u8 = 5;
+const HEADER_INFO: &[u8] = b"** This is a LiteDB file **";
+const FILE_VERSION: u8 = 7;
+/// Where the encryption salt sits in the header page (all zero = no password).
+const SALT: std::ops::Range<usize> = 85..101;
+const NO_PAGE: u32 = u32::MAX;
+/// Playnite's documents are a few KiB; anything bigger is a broken chain.
+const MAX_DOCUMENT: usize = 16 * 1024 * 1024;
 
 /// A BSON value `LiteDB` actually stores for the fields Cove reads.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,96 +40,79 @@ pub enum Bson {
 
 pub type Document = BTreeMap<String, Bson>;
 
-/// Every BSON document stored in data pages, in file order.
-pub fn documents(bytes: &[u8]) -> Vec<Document> {
-    let blocks = data_blocks(bytes);
-    let mut docs = Vec::new();
-    for (page, index) in block_order(&blocks) {
-        let Some(block) = blocks.get(&(page, index)) else {
-            continue;
-        };
-        if block.extend {
-            continue;
-        }
-        let buf = assemble(&blocks, page, index);
-        if let Some(doc) = parse_document(&buf) {
-            docs.push(doc);
-        }
+/// Every document in the file, in page order. `None` when this is not an
+/// unencrypted `LiteDB` 4 file (another version, a password, or no database).
+pub fn documents(bytes: &[u8]) -> Option<Vec<Document>> {
+    let header = bytes.get(..PAGE_SIZE)?;
+    if header[4] != HEADER_PAGE
+        || &header[PAGE_HEADER..PAGE_HEADER + HEADER_INFO.len()] != HEADER_INFO
+        || header[PAGE_HEADER + HEADER_INFO.len()] != FILE_VERSION
+        || header[SALT].iter().any(|byte| *byte != 0)
+    {
+        return None;
     }
-    docs
-}
-
-struct Block {
-    extend: bool,
-    next_page: u32,
-    next_index: u8,
-    data: Vec<u8>,
-}
-
-fn data_blocks(bytes: &[u8]) -> BTreeMap<(u32, u8), Block> {
-    let mut blocks = BTreeMap::new();
-    let pages = bytes.len() / PAGE_SIZE;
-    for page_index in 0..pages {
-        let page = &bytes[page_index * PAGE_SIZE..(page_index + 1) * PAGE_SIZE];
+    let mut docs = Vec::new();
+    for page in bytes.chunks_exact(PAGE_SIZE).skip(1) {
         if page[4] != DATA_PAGE {
             continue;
         }
-        let page_id = u32::from_le_bytes([page[0], page[1], page[2], page[3]]);
-        let highest = page[30];
-        if highest == u8::MAX {
-            continue;
-        }
-        for index in 0..=highest {
-            let Some(block) = read_block(page, index) else {
-                continue;
+        for (extend, data) in blocks(page) {
+            let buf = if extend == NO_PAGE {
+                data.to_vec()
+            } else {
+                extend_data(bytes, extend)
             };
-            blocks.insert((page_id, index), block);
+            if let Some(doc) = parse_document(&buf) {
+                docs.push(doc);
+            }
         }
     }
-    blocks
+    Some(docs)
 }
 
-fn read_block(page: &[u8], index: u8) -> Option<Block> {
-    let slot = PAGE_SIZE - (usize::from(index) + 1) * 4;
-    if slot + 4 > PAGE_SIZE {
-        return None;
-    }
-    let length = usize::from(u16::from_le_bytes([page[slot], page[slot + 1]]));
-    let position = usize::from(u16::from_le_bytes([page[slot + 2], page[slot + 3]]));
-    if length < BLOCK_HEADER || position < PAGE_HEADER || position + length > PAGE_SIZE {
-        return None;
-    }
-    let segment = &page[position..position + length];
-    Some(Block {
-        extend: segment[0] != 0,
-        next_page: u32::from_le_bytes([segment[1], segment[2], segment[3], segment[4]]),
-        next_index: segment[5],
-        data: segment[BLOCK_HEADER..].to_vec(),
-    })
-}
-
-fn block_order(blocks: &BTreeMap<(u32, u8), Block>) -> Vec<(u32, u8)> {
-    blocks.keys().copied().collect()
-}
-
-fn assemble(blocks: &BTreeMap<(u32, u8), Block>, page: u32, index: u8) -> Vec<u8> {
+/// The blocks of a data page: (first extend page, inline data).
+fn blocks(page: &[u8]) -> Vec<(u32, &[u8])> {
+    let count = u16::from_le_bytes([page[13], page[14]]);
     let mut out = Vec::new();
-    let mut page = page;
-    let mut index = index;
-    let mut seen = BTreeSet::new();
-    while seen.insert((page, index)) {
-        let Some(block) = blocks.get(&(page, index)) else {
+    let mut at = PAGE_HEADER;
+    for _ in 0..count {
+        // index (u16), extend page (u32), length (u16), data
+        let Some(head) = page.get(at..at + 8) else {
             break;
         };
-        if out.len() + block.data.len() > 2_000_000 {
+        let extend = u32::from_le_bytes([head[2], head[3], head[4], head[5]]);
+        let length = usize::from(u16::from_le_bytes([head[6], head[7]]));
+        let Some(data) = page.get(at + 8..at + 8 + length) else {
             break;
+        };
+        out.push((extend, data));
+        at += 8 + length;
+    }
+    out
+}
+
+/// A document's bytes from its chain of extend pages; empty when the chain is broken.
+fn extend_data(bytes: &[u8], first: u32) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut page_id = first;
+    while page_id != NO_PAGE && seen.insert(page_id) {
+        let Some(page) = usize::try_from(page_id)
+            .ok()
+            .and_then(|id| id.checked_mul(PAGE_SIZE))
+            .and_then(|start| bytes.get(start..start + PAGE_SIZE))
+        else {
+            return Vec::new();
+        };
+        let used = usize::from(u16::from_le_bytes([page[13], page[14]]));
+        if page[4] != EXTEND_PAGE
+            || used > PAGE_SIZE - PAGE_HEADER
+            || out.len() + used > MAX_DOCUMENT
+        {
+            return Vec::new();
         }
-        out.extend_from_slice(&block.data);
-        if block.next_page == u32::MAX {
-            break;
-        }
-        page = block.next_page;
-        index = block.next_index;
+        out.extend_from_slice(&page[PAGE_HEADER..PAGE_HEADER + used]);
+        page_id = u32::from_le_bytes([page[9], page[10], page[11], page[12]]);
     }
     out
 }
@@ -211,9 +205,14 @@ fn parse_element(bytes: &[u8], at: usize, limit: usize) -> Option<(String, Bson,
             value
         }
         0x09 => {
-            let value = Bson::DateTime(read_i64(bytes, cursor)?);
+            let millis = read_i64(bytes, cursor)?;
             cursor += 8;
-            value
+            // .NET's DateTime.MinValue / MaxValue stand for "no date".
+            if millis <= 0 || millis >= 253_402_300_800_000 {
+                Bson::Null
+            } else {
+                Bson::DateTime(millis)
+            }
         }
         0x0A | 0xFF | 0x7F => Bson::Null,
         0x10 => {
@@ -249,7 +248,7 @@ fn parse_array(bytes: &[u8], at: usize) -> Option<(Vec<Bson>, usize)> {
 fn cstring(bytes: &[u8], at: usize, limit: usize) -> Option<(String, usize)> {
     let end = bytes[at..limit].iter().position(|byte| *byte == 0)?;
     let text = std::str::from_utf8(&bytes[at..at + end]).ok()?;
-    if text.is_empty() || !text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+    if text.is_empty() {
         return None;
     }
     Some((text.to_owned(), at + end + 1))
@@ -331,53 +330,86 @@ mod tests {
         out
     }
 
-    fn data_page(page_id: u32, blocks: &[(&[u8], bool, u32, u8)]) -> Vec<u8> {
+    fn page(page_id: u32, kind: u8, next: u32, count: u16, body: &[u8]) -> Vec<u8> {
         let mut page = vec![0_u8; PAGE_SIZE];
         page[..4].copy_from_slice(&page_id.to_le_bytes());
-        page[4] = DATA_PAGE;
-        page[23] = u8::try_from(blocks.len()).unwrap();
-        page[30] = u8::try_from(blocks.len() - 1).unwrap();
-        let mut position = u16::try_from(PAGE_HEADER).unwrap();
-        for (index, (data, extend, next_page, next_index)) in blocks.iter().enumerate() {
-            let length = BLOCK_HEADER + data.len();
-            let at = usize::from(position);
-            page[at] = u8::from(*extend);
-            page[at + 1..at + 5].copy_from_slice(&next_page.to_le_bytes());
-            page[at + 5] = *next_index;
-            page[at + BLOCK_HEADER..at + length].copy_from_slice(data);
-            let slot = PAGE_SIZE - (index + 1) * 4;
-            page[slot..slot + 2].copy_from_slice(&u16::try_from(length).unwrap().to_le_bytes());
-            page[slot + 2..slot + 4].copy_from_slice(&position.to_le_bytes());
-            position += u16::try_from(length).unwrap();
-        }
+        page[4] = kind;
+        page[5..9].copy_from_slice(&NO_PAGE.to_le_bytes());
+        page[9..13].copy_from_slice(&next.to_le_bytes());
+        page[13..15].copy_from_slice(&count.to_le_bytes());
+        page[PAGE_HEADER..PAGE_HEADER + body.len()].copy_from_slice(body);
         page
     }
 
-    #[test]
-    fn reads_a_document_and_follows_a_second_block() {
-        let mut elements = element_string("Name", "Hades");
-        elements.extend(element_i64("Playtime", 5400));
-        elements.extend(element_bool("Favorite", true));
-        let doc = document(&elements);
-        let split = 20;
-        let file = data_page(
-            7,
-            &[
-                (&doc[..split], false, 7, 1),
-                (&doc[split..], true, u32::MAX, u8::MAX),
-            ],
-        );
-        let docs = documents(&file);
-        assert_eq!(docs.len(), 1);
-        assert_eq!(docs[0].get("Name"), Some(&Bson::String("Hades".into())));
-        assert_eq!(docs[0].get("Playtime"), Some(&Bson::Int(5400)));
-        assert_eq!(docs[0].get("Favorite"), Some(&Bson::Bool(true)));
+    fn header() -> Vec<u8> {
+        let mut body = HEADER_INFO.to_vec();
+        body.push(FILE_VERSION);
+        page(0, HEADER_PAGE, NO_PAGE, 0, &body)
+    }
+
+    fn block(index: u16, extend: u32, data: &[u8]) -> Vec<u8> {
+        let mut out = index.to_le_bytes().to_vec();
+        out.extend(extend.to_le_bytes());
+        out.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
+        out.extend_from_slice(data);
+        out
     }
 
     #[test]
-    fn ignores_pages_that_are_not_data() {
-        let mut header = vec![0_u8; PAGE_SIZE];
-        header[4] = 1;
-        assert_eq!(documents(&header), Vec::new());
+    fn reads_inline_documents_and_extend_chains() {
+        let mut small = element_string("Name", "Hades");
+        small.extend(element_i64("Playtime", 5400));
+        small.extend(element_bool("Favorite", true));
+        let small = document(&small);
+        // Bigger than one extend page, so it spans two.
+        let big = document(&element_string("Name", &"x".repeat(5000)));
+        let split = PAGE_SIZE - PAGE_HEADER;
+
+        let mut data = block(0, NO_PAGE, &small);
+        data.extend(block(1, 2, &[]));
+        let mut file = header();
+        file.extend(page(1, DATA_PAGE, NO_PAGE, 2, &data));
+        file.extend(page(
+            2,
+            EXTEND_PAGE,
+            3,
+            u16::try_from(split).unwrap(),
+            &big[..split],
+        ));
+        file.extend(page(
+            3,
+            EXTEND_PAGE,
+            NO_PAGE,
+            u16::try_from(big.len() - split).unwrap(),
+            &big[split..],
+        ));
+        // A freed page keeps old bytes but is no longer a data page.
+        file.extend(page(4, 0, NO_PAGE, 1, &block(0, NO_PAGE, &small)));
+
+        let docs = documents(&file).unwrap();
+        assert_eq!(docs.len(), 2);
+        assert_eq!(docs[0].get("Name"), Some(&Bson::String("Hades".into())));
+        assert_eq!(docs[0].get("Playtime"), Some(&Bson::Int(5400)));
+        assert_eq!(docs[0].get("Favorite"), Some(&Bson::Bool(true)));
+        assert_eq!(docs[1].get("Name"), Some(&Bson::String("x".repeat(5000))));
+    }
+
+    #[test]
+    fn refuses_other_versions_and_passwords() {
+        assert_eq!(documents(&[0_u8; 100]), None);
+        let mut v5 = header();
+        v5[PAGE_HEADER + HEADER_INFO.len()] = 8;
+        assert_eq!(documents(&v5), None);
+        let mut locked = header();
+        locked[SALT.start] = 1;
+        assert_eq!(documents(&locked), None);
+        assert_eq!(documents(&header()), Some(Vec::new()));
+    }
+
+    #[test]
+    fn a_broken_extend_chain_is_skipped() {
+        let mut file = header();
+        file.extend(page(1, DATA_PAGE, NO_PAGE, 1, &block(0, 9, &[])));
+        assert_eq!(documents(&file), Some(Vec::new()));
     }
 }

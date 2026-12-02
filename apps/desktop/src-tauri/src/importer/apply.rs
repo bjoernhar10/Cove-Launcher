@@ -9,7 +9,8 @@ use crate::catalog::matching::normalize;
 use crate::db::{collections, progress, store_games};
 use crate::error::AppResult;
 use crate::models::{
-    LibraryImportKind, LibraryImportPreview, LibraryImportResult, PlayStatus, StoreSource,
+    now_iso, GameProgress, LibraryImportKind, LibraryImportPreview, LibraryImportResult,
+    PlayStatus, StoreSource,
 };
 
 use super::{load, ForeignGame};
@@ -35,6 +36,8 @@ struct Change {
     rating: Option<i64>,
     collections: Vec<String>,
     last_played_at: Option<String>,
+    /// When a newly finished game counts as finished: the last play date, if known.
+    finished_at: Option<String>,
 }
 
 enum Decision {
@@ -67,15 +70,16 @@ pub async fn apply(
             .count(),
         ..LibraryImportResult::default()
     };
+    let mut known = known_collections(pool).await?;
     for decision in decisions {
         match decision {
             Decision::Skip => {}
             Decision::Add(game) => {
-                add(pool, game).await?;
+                add(pool, &mut known, game).await?;
                 result.added += 1;
             }
             Decision::Update(change) => {
-                update(pool, &change).await?;
+                update(pool, &mut known, &change).await?;
                 result.updated += 1;
             }
         }
@@ -193,6 +197,7 @@ fn update_of(have: &LibraryGame, game: &ForeignGame) -> Decision {
             rating,
             collections,
             last_played_at,
+            finished_at: game.last_played_at.clone(),
         })
     }
 }
@@ -244,7 +249,7 @@ async fn library_games(pool: &SqlitePool) -> AppResult<Vec<LibraryGame>> {
     Ok(games)
 }
 
-async fn add(pool: &SqlitePool, game: ForeignGame) -> AppResult<()> {
+async fn add(pool: &SqlitePool, known: &mut Known, game: ForeignGame) -> AppResult<()> {
     let Some(store) = game.store else {
         return Ok(());
     };
@@ -270,6 +275,7 @@ async fn add(pool: &SqlitePool, game: ForeignGame) -> AppResult<()> {
     };
     update(
         pool,
+        known,
         &Change {
             id,
             minutes: None,
@@ -278,12 +284,13 @@ async fn add(pool: &SqlitePool, game: ForeignGame) -> AppResult<()> {
             rating: game.rating,
             collections: game.collections,
             last_played_at: None,
+            finished_at: game.last_played_at,
         },
     )
     .await
 }
 
-async fn update(pool: &SqlitePool, change: &Change) -> AppResult<()> {
+async fn update(pool: &SqlitePool, known: &mut Known, change: &Change) -> AppResult<()> {
     if let Some(minutes) = change.minutes {
         sqlx::query(
             "UPDATE library_entries SET playtime_offset_minutes = ?1 \
@@ -312,33 +319,62 @@ async fn update(pool: &SqlitePool, change: &Change) -> AppResult<()> {
     }
     if change.status.is_some() || change.rating.is_some() {
         let current = progress::get(pool, &change.id).await?;
-        let status = current
-            .as_ref()
-            .and_then(|saved| saved.status)
-            .or(change.status);
+        let kept = current.as_ref().and_then(|saved| saved.status);
+        let status = kept.or(change.status);
         let rating = current
             .as_ref()
             .and_then(|saved| saved.rating)
             .or(change.rating);
-        progress::set(pool, &change.id, status, rating).await?;
+        // The other launcher does not say when a game was finished. "Now" would put every
+        // imported game into this year's review, so take the last play date, else none.
+        let finished_at = match (kept, status) {
+            (Some(PlayStatus::Finished), _) => current.and_then(|saved| saved.finished_at),
+            (None, Some(PlayStatus::Finished)) => change.finished_at.clone(),
+            _ => None,
+        };
+        progress::write(
+            pool,
+            &change.id,
+            &GameProgress {
+                status,
+                rating,
+                finished_at,
+                updated_at: now_iso(),
+            },
+        )
+        .await?;
     }
-    ensure_collections(pool, &change.id, &change.collections).await
+    ensure_collections(pool, known, &change.id, &change.collections).await
 }
 
-async fn ensure_collections(pool: &SqlitePool, game_id: &str, names: &[String]) -> AppResult<()> {
+/// Collections by lower-case name, loaded once per import (a big library has thousands of games).
+type Known = HashMap<String, String>;
+
+async fn known_collections(pool: &SqlitePool) -> AppResult<Known> {
+    Ok(collections::list(pool)
+        .await?
+        .into_iter()
+        .map(|collection| (collection.name.to_lowercase(), collection.id))
+        .collect())
+}
+
+async fn ensure_collections(
+    pool: &SqlitePool,
+    known: &mut Known,
+    game_id: &str,
+    names: &[String],
+) -> AppResult<()> {
     for name in names {
-        let existing = collections::list(pool).await?;
         let wanted = name.to_lowercase();
-        let found = existing
-            .iter()
-            .find(|collection| collection.name.to_lowercase() == wanted);
-        let id = if let Some(collection) = found {
-            collection.id.clone()
+        let id = if let Some(id) = known.get(&wanted) {
+            id.clone()
         } else {
-            match collections::create(pool, name).await {
-                Ok(collection) => collection.id,
-                Err(_) => continue,
-            }
+            // Over the limit or an invalid name: that collection is left out.
+            let Ok(collection) = collections::create(pool, name).await else {
+                continue;
+            };
+            known.insert(wanted, collection.id.clone());
+            collection.id
         };
         collections::set_game(pool, &id, game_id, true).await?;
     }
@@ -389,6 +425,12 @@ mod tests {
         assert_eq!(again.entry.playtime_minutes, 200);
         assert_eq!(again.entry.play_status, Some(PlayStatus::Finished));
         assert_eq!(again.entry.rating, Some(5));
+        // Finished when last played, not on the day of the import.
+        let progress = progress::get(&pool, &item.game.id).await.unwrap().unwrap();
+        assert_eq!(
+            progress.finished_at.as_deref(),
+            Some("2024-01-02T00:00:00Z")
+        );
         let groups = collections::list(&pool).await.unwrap();
         assert_eq!(groups[0].name, "Rogue");
         assert_eq!(groups[0].game_ids, std::slice::from_ref(&item.game.id));
@@ -419,11 +461,12 @@ mod tests {
     }
 
     async fn apply_decisions(pool: &SqlitePool, decisions: Vec<Decision>) -> AppResult<()> {
+        let mut known = known_collections(pool).await?;
         for decision in decisions {
             match decision {
                 Decision::Skip => {}
-                Decision::Add(game) => add(pool, game).await?,
-                Decision::Update(change) => update(pool, &change).await?,
+                Decision::Add(game) => add(pool, &mut known, game).await?,
+                Decision::Update(change) => update(pool, &mut known, &change).await?,
             }
         }
         Ok(())

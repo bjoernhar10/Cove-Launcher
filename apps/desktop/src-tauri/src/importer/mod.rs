@@ -94,17 +94,9 @@ fn is_favorite_tag(name: &str) -> bool {
     )
 }
 
-/// 1 to 5 stars. 6 to 10 is a ten-point score, 11 to 100 a percentage.
+/// GOG Galaxy's own rating is 1 to 5 stars.
 fn stars(score: i64) -> Option<i64> {
-    match score {
-        1..=5 => Some(score),
-        6..=10 => Some((score + 1) / 2),
-        11..=100 => {
-            let stars = (score * 5 + 50) / 100;
-            (1..=5).contains(&stars).then_some(stars)
-        }
-        _ => None,
-    }
+    (1..=5).contains(&score).then_some(score)
 }
 
 fn iso_from_millis(millis: i64) -> Option<String> {

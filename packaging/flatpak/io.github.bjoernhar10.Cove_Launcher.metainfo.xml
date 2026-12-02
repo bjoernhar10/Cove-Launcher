@@ -84,6 +84,19 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.3.1" date="2026-12-02">
+      <description>
+        <p>Fixes for the import from Playnite and GOG Galaxy.</p>
+        <ul>
+          <li>The Playnite import reads real Playnite libraries (LiteDB 4 data files).</li>
+          <li>Playnite ratings (0 to 100) become the right number of stars.</li>
+          <li>Games imported as finished keep their last play date, so old games no longer
+          show up in this year's review.</li>
+          <li>The GOG Galaxy import only takes games from your own Galaxy library.</li>
+          <li>Large imports are faster.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.0" date="2026-12-01">
       <description>
         <p>A page for your year, and your library from Playnite and GOG Galaxy.</p>
