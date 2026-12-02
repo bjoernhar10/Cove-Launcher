@@ -215,7 +215,8 @@ pub fn app_menu<R: tauri::Runtime, M: tauri::Manager<R>>(
             &item(
                 "toggle-sidebar",
                 tr!("Seitenleiste ein-/ausblenden", "Toggle Sidebar"),
-                Some("Ctrl+Cmd+S"),
+                // `CmdOrCtrl`: the menu is also built (tested) on Windows, which has no Cmd key.
+                Some("Ctrl+CmdOrCtrl+S"),
             )?,
             &item("search", tr!("Suchen …", "Search …"), Some("CmdOrCtrl+K"))?,
             &separator()?,
