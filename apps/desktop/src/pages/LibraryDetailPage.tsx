@@ -970,11 +970,16 @@ export function LibraryDetailPage() {
       )}
       {query.status === "success" && query.data !== null && (
         <>
-          <header>
-            <GameCover game={query.data.game} kind="header" aspect="banner" showTitle={false} className="w-full rounded-xl border border-border" />
-            <div className="flex flex-col gap-6 px-6 sm:flex-row sm:items-end">
-              <GameCover game={query.data.game} className="-mt-16 w-36 shrink-0 rounded-lg border-4 border-bg" titleSize="sm" />
-              <div className="flex min-w-0 flex-1 flex-col pb-1">
+          {/* Liquid Glass lays these out as a hero (glass.css, `data-game-hero`). */}
+          <header data-game-hero>
+            <div data-hero-banner className="w-full">
+              <GameCover game={query.data.game} kind="header" aspect="banner" showTitle={false} className="w-full rounded-xl border border-border" />
+            </div>
+            <div data-hero-main className="flex flex-col gap-6 px-6 sm:flex-row sm:items-end">
+              <div data-hero-cover className="-mt-16 w-36 shrink-0">
+                <GameCover game={query.data.game} className="block w-36 shrink-0 rounded-lg border-4 border-bg" titleSize="sm" />
+              </div>
+              <div data-hero-info className="flex min-w-0 flex-1 flex-col pb-1">
                 <div className="flex items-center gap-2">
                   <Badge>{SOURCE_LABELS[query.data.entry.source]}</Badge>
                   {query.data.entry.launchVia && !ownClient(query.data) && <Badge>{LAUNCH_VIA_LABELS[query.data.entry.launchVia]}</Badge>}
@@ -984,7 +989,7 @@ export function LibraryDetailPage() {
                 <p className="mt-1 text-sm text-fg-muted">{query.data.game.summary}</p>
               </div>
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-2">
+            <div data-hero-actions className="mt-6 flex flex-wrap items-center gap-2">
                 <PlayButton item={query.data} />
                 <Button
                   aria-pressed={query.data.entry.favorite}
@@ -1043,7 +1048,7 @@ export function LibraryDetailPage() {
             }}
           />
 
-          <dl className="mt-8 grid grid-cols-2 gap-6 border-y border-border py-4 lg:grid-cols-4">
+          <dl data-stats className="mt-8 grid grid-cols-2 gap-6 border-y border-border py-4 lg:grid-cols-4">
             <Stat label={t.game.totalPlaytime}>{formatPlaytime(query.data.entry.playtimeMinutes)}</Stat>
             <Stat label={t.library.colLastPlayed}>{query.data.entry.lastPlayedAt ? formatRelative(query.data.entry.lastPlayedAt) : t.game.never}</Stat>
             <Stat label="Achievements">

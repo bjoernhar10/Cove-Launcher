@@ -9,7 +9,7 @@ export function CoveLogo({ className }: { className?: string }) {
   return (
     <svg viewBox="88 88 848 848" aria-hidden className={cx("size-5 shrink-0", className)}>
       <rect x="88" y="88" width="848" height="848" rx="176" className="fill-fg" />
-      <g fill="none" strokeWidth="40" className="stroke-sidebar">
+      <g data-cove-logo-rings fill="none" strokeWidth="40" className="stroke-sidebar">
         <circle cx="512" cy="512" r="292" />
         <circle cx="512" cy="512" r="62" />
       </g>

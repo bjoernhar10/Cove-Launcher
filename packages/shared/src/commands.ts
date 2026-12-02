@@ -130,6 +130,7 @@ export interface CoveCommands {
   system_tv_hint: { args: NoArgs; result: boolean };
   /** macOS: the system accent colour as the nearest Cove accent; null elsewhere. */
   system_accent: { args: NoArgs; result: AccentColor | null };
+  system_reduce_transparency: { args: NoArgs; result: boolean };
   /** Quits Cove (macOS menu bar). */
   app_quit: { args: NoArgs; result: null };
   /** Double click on the title bar: zoom, minimize or nothing (macOS system setting). */

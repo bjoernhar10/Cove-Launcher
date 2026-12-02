@@ -64,6 +64,7 @@ export function Button({
   return (
     <button
       type={type}
+      data-variant={variant ?? "secondary"}
       className={buttonClasses(variant, size, iconOnly, className)}
       aria-label={iconOnly ? label : undefined}
       title={iconOnly ? label : undefined}
@@ -80,6 +81,7 @@ export type ButtonLinkProps = CommonProps & Omit<LinkProps, "children">;
 export function ButtonLink({ variant, size, icon: Icon, iconOnly = false, label, children, className, ...rest }: ButtonLinkProps) {
   return (
     <Link
+      data-variant={variant ?? "secondary"}
       className={buttonClasses(variant, size, iconOnly, className)}
       aria-label={iconOnly ? label : undefined}
       title={iconOnly ? label : undefined}

@@ -311,6 +311,7 @@ async fn library_flow_with_frontend_payloads() {
     invoke_raw(&app, "window_title_double_click", json!({})).unwrap();
     let accent: Value = invoke(&app, "system_accent", json!({}));
     assert!(accent.is_null() || accent.is_string());
+    let _: bool = invoke(&app, "system_reduce_transparency", json!({}));
     let power: Value = invoke(&app, "system_power", json!({}));
     assert!(power.is_null() || power["percent"].as_u64() <= Some(100));
     let _: Value = invoke(

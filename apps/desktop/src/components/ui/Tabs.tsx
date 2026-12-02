@@ -38,7 +38,7 @@ export function Tabs<T extends string>({ label, value, items, onChange, children
 
   return (
     <div>
-      <div role="tablist" aria-label={label} className="flex gap-6 border-b border-border">
+      <div role="tablist" data-tabs aria-label={label} className="flex gap-6 border-b border-border">
         {items.map((item, index) => {
           const selected = item.value === value;
           return (

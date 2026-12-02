@@ -166,6 +166,10 @@ const GridCard = memo(function GridCard({ item, onFavorite, onMenu }: GameRowPro
       <Link to={`/library/${game.id}`} aria-label={game.title} className="block rounded-lg focus-visible:outline-offset-4">
         <GameCover game={game} className="border border-border transition-colors duration-150 ease-out group-hover:border-border-strong" />
       </Link>
+      {/* Liquid Glass only (glass.css); the store is also in the list view. */}
+      <span data-cover-badge aria-hidden>
+        {SOURCE_LABELS[entry.source]}
+      </span>
       <div className="absolute top-2 right-2 opacity-0 transition-opacity duration-150 ease-out group-focus-within:opacity-100 group-hover:opacity-100">
         <PlayButton item={item} size="sm" iconOnly />
       </div>
@@ -439,6 +443,7 @@ export function LibraryPage() {
                     key={g}
                     type="button"
                     aria-pressed={selected}
+                    data-chip
                     onClick={() => {
                       setGroup(g);
                     }}
@@ -474,6 +479,7 @@ export function LibraryPage() {
                     key={c.id}
                     type="button"
                     aria-pressed={selected}
+                    data-chip
                     onClick={() => {
                       setGroup(collectionGroup(c.id));
                     }}

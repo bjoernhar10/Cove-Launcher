@@ -17,6 +17,8 @@ import { api } from "../../api/index.ts";
 import { Button, ButtonLink } from "../../components/ui/Button.tsx";
 import { Badge, EmptyState, ErrorState, ProgressBar } from "../../components/ui/Feedback.tsx";
 import { Field, Input, Select, SettingRow, Switch } from "../../components/ui/Field.tsx";
+import { Segmented } from "../../components/ui/Segmented.tsx";
+import { LookPicker } from "../../features/LookPicker.tsx";
 import { Page } from "../../components/ui/Page.tsx";
 import { useCatalogStatus } from "../../hooks/useCatalog.ts";
 import { DataTransfer } from "../../features/DataTransfer.tsx";
@@ -35,7 +37,7 @@ import { cx } from "../../lib/cx.ts";
 import { detectPlatform, isMac, modKeyLabel } from "../../lib/env.ts";
 import { formatPercent } from "../../lib/format.ts";
 import { ACCENT_LABELS, PLATFORM_LABELS } from "../../lib/labels.ts";
-import { usePreferences } from "../../stores/preferences.ts";
+import { useDesign, usePreferences } from "../../stores/preferences.ts";
 import { invalidateQueries } from "../../stores/query.ts";
 import { errorMessage, toast } from "../../stores/toasts.ts";
 import { useUi } from "../../stores/ui.ts";
@@ -165,16 +167,72 @@ function AccentSwatch({ accent, selected, onSelect }: { accent: AccentColor; sel
   );
 }
 
+/** Liquid Glass' own options (Settings → Design). */
+function GlassOptions() {
+  const t = useMessages();
+  const intensity = usePreferences((s) => s.glassIntensity);
+  const reduce = usePreferences((s) => s.reduceTransparency);
+  const systemReduce = usePreferences((s) => s.systemReduceTransparency);
+  const artwork = usePreferences((s) => s.artworkBackground);
+  const setGlass = usePreferences((s) => s.setGlass);
+  return (
+    <Group>
+      <SettingRow title={t.design.intensity} description={t.design.intensityHint}>
+        <Segmented
+          label={t.design.intensity}
+          value={intensity}
+          onChange={(glassIntensity) => {
+            setGlass({ glassIntensity });
+          }}
+          options={[
+            { value: "subtle", label: t.design.subtle },
+            { value: "normal", label: t.design.normal },
+          ]}
+        />
+      </SettingRow>
+      <SettingRow title={t.design.reduceTransparency} description={systemReduce ? t.design.reduceTransparencySystem : t.design.reduceTransparencyHint}>
+        <Switch
+          label={t.design.reduceTransparency}
+          checked={reduce || systemReduce}
+          disabled={systemReduce}
+          onChange={() => {
+            setGlass({ reduceTransparency: !reduce });
+          }}
+        />
+      </SettingRow>
+      <SettingRow title={t.design.artwork} description={t.design.artworkHint}>
+        <Switch
+          label={t.design.artwork}
+          checked={artwork}
+          onChange={() => {
+            setGlass({ artworkBackground: !artwork });
+          }}
+        />
+      </SettingRow>
+    </Group>
+  );
+}
+
 function AppearanceTab() {
   const t = useMessages();
   const accent = usePreferences((s) => s.accent);
   const setAccent = usePreferences((s) => s.setAccent);
   const collapsed = usePreferences((s) => s.sidebarCollapsed);
   const toggleSidebar = usePreferences((s) => s.toggleSidebar);
+  const design = useDesign();
+  const setDesign = usePreferences((s) => s.setDesign);
 
   return (
     <Panel title={t.settings.tabs.appearance} description={t.settings.appearanceHint}>
       <div className="flex flex-col gap-10">
+        <div>
+          <h3 className="text-sm font-medium text-fg">{t.design.look}</h3>
+          <p className="mt-1 mb-3 text-sm text-fg-muted">{t.design.lookText}</p>
+          <LookPicker value={design} onChange={setDesign} />
+        </div>
+        {design === "glass" ? (
+          <GlassOptions />
+        ) : (
         <div>
           <h3 className="text-sm font-medium text-fg">{t.settings.accent}</h3>
           <p className="mt-1 mb-3 text-sm text-fg-muted">{t.settings.accentHint}</p>
@@ -191,6 +249,7 @@ function AppearanceTab() {
             ))}
           </div>
         </div>
+        )}
         <Group>
           <SettingRow title={t.settings.compactSidebar} description={t.settings.compactSidebarHint(modKeyLabel)}>
             <Switch label={t.settings.compactSidebar} checked={collapsed} onChange={toggleSidebar} />

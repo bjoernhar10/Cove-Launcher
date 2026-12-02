@@ -111,6 +111,10 @@ if (count === 0 && !demo) {
   core.launcherImportsFound = [{ kind: "playnite", path: "/home/alex/Playnite/library", found: 40, updated: 0, added: 0, skipped: 40 }];
 }
 
+// `?design=none`: no look chosen yet (first start, or the first start after the update); `?design=glass`: Liquid Glass.
+const design = params.get("design");
+if (design) core.settings.appearance = { ...core.settings.appearance, design: design === "none" ? null : design === "glass" ? "glass" : "classic" };
+
 // game-11 is a Windows game that runs with Proton (a GE-Proton build of its own).
 const windowsGame = core.library.find((item) => item.game.id === "game-11");
 if (windowsGame) {

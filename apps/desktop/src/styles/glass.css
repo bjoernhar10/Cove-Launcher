@@ -1,0 +1,563 @@
+/*
+ * Liquid Glass (Settings → Design), dark only. Classic never sees any of this:
+ * every rule hangs off <html data-design="glass"> (or a preview card's
+ * `data-design-scope="glass"`), so Classic stays pixel for pixel as it was.
+ * Raw values live here like in tokens.css; components only add data attributes
+ * (`data-glass="panel" | "content"`, `data-chip`, `data-variant` …).
+ * Guide: docs/themes.md.
+ *
+ * Performance: backdrop blur only where something sharp lies behind the glass
+ * (the panels over artwork: Home's hero and cards, the game page). The sidebar,
+ * toolbar and content panels sit on the already blurred window background, where
+ * a second blur looks the same but makes every scrolled frame cost twice as much
+ * (measured with 2500 games). Never on grid items; cover badges have none.
+ */
+
+:root[data-design="glass"],
+[data-design-scope="glass"] {
+  --cove-bg: #0a0a0b;
+  --cove-bg-sidebar: transparent;
+  --cove-surface: rgb(255 255 255 / 0.07);
+  --cove-surface-raised: #1c1c1f;
+  --cove-hover: rgb(255 255 255 / 0.1);
+  --cove-active: rgb(255 255 255 / 0.16);
+  --cove-skeleton: rgb(255 255 255 / 0.08);
+  --cove-border: rgb(255 255 255 / 0.12);
+  --cove-border-strong: rgb(255 255 255 / 0.24);
+  --cove-border-input: rgb(255 255 255 / 0.42);
+  --cove-fg: #f5f5f7;
+  --cove-fg-muted: rgb(245 245 247 / 0.78);
+  --cove-fg-subtle: rgb(245 245 247 / 0.65);
+  /* No colour of its own: the primary action is a white pill, colour comes from the artwork. */
+  --cove-accent: #ffffff;
+  --cove-accent-hover: #e6e6e9;
+  --cove-accent-text: #f5f5f7;
+  --cove-accent-subtle: rgb(255 255 255 / 0.14);
+  --cove-on-accent: #111113;
+  --cove-duration-fast: 180ms;
+  --cove-duration-normal: 200ms;
+
+  /* Cards 22px; panels, pills and the hero below. */
+  --radius-md: 12px;
+  --radius-lg: 22px;
+
+  --glass-bg: linear-gradient(140deg, rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.05) 55%, rgb(255 255 255 / 0.09));
+  --glass-blur: blur(30px) saturate(175%);
+  --glass-border: rgb(255 255 255 / 0.2);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -1px 0 rgb(255 255 255 / 0.06), 0 12px 40px rgb(0 0 0 / 0.32);
+  --glass-dark-bg: linear-gradient(140deg, rgb(28 28 31 / 0.55), rgb(28 28 31 / 0.32));
+  --glass-dark-border: rgb(255 255 255 / 0.16);
+  --glass-dark-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 10px 34px rgb(0 0 0 / 0.35);
+  --glass-chip: rgb(255 255 255 / 0.14);
+  --glass-hover: rgb(255 255 255 / 0.04);
+  --glass-panel-radius: 30px;
+
+  color-scheme: dark;
+}
+
+/* Preview cards: Classic inside a Liquid Glass window keeps Classic's radii (the colours come from tokens.css). */
+[data-design-scope="classic"] {
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+/* "Dezent": less shine, less blur. */
+:root[data-design="glass"][data-glass="subtle"] {
+  --glass-bg: linear-gradient(140deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.03) 55%, rgb(255 255 255 / 0.06));
+  --glass-blur: blur(20px) saturate(140%);
+  --glass-border: rgb(255 255 255 / 0.14);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), inset 0 -1px 0 rgb(255 255 255 / 0.04), 0 10px 30px rgb(0 0 0 / 0.28);
+}
+
+/* Reduced transparency (setting, system, or no backdrop-filter): solid panels, same edges. */
+:root[data-design="glass"][data-transparency="reduced"] {
+  --glass-bg: #1c1c1f;
+  --glass-dark-bg: #1c1c1f;
+  --glass-blur: none;
+  --glass-hover: rgb(255 255 255 / 0.05);
+}
+
+/* ---------- Surfaces ---------- */
+
+:root[data-design="glass"] :is(aside[data-sidebar], [data-glass="panel"]),
+[data-design-scope="glass"] [data-glass="panel"] {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Glass over artwork blurs what lies behind it. */
+:root[data-design="glass"] :is([data-glass-hero], [data-glass-card]) [data-glass="panel"] {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+:root[data-design="glass"] [data-glass="content"],
+[data-design-scope="glass"] [data-glass="content"] {
+  background: var(--glass-dark-bg);
+  border: 1px solid var(--glass-dark-border);
+  box-shadow: var(--glass-dark-shadow);
+  border-radius: var(--glass-panel-radius);
+}
+
+/* Hover = glass 4 % lighter, press = 98 %. */
+:root[data-design="glass"] :is(button, a)[data-glass="panel"]:hover {
+  background: linear-gradient(var(--glass-hover), var(--glass-hover)), var(--glass-bg);
+}
+
+:root[data-design="glass"] :is(button, a):is([data-glass], [data-variant], [data-chip]) {
+  transition:
+    background-color var(--cove-duration-fast) ease-out,
+    color var(--cove-duration-fast) ease-out,
+    transform var(--cove-duration-fast) ease-out;
+}
+
+:root[data-design="glass"] :is(button, a):is([data-glass], [data-variant], [data-chip]):active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* ---------- Window ---------- */
+
+:root[data-design="glass"] body {
+  background: var(--cove-bg);
+}
+
+:root[data-design="glass"] [data-shell-content] {
+  background: transparent;
+}
+
+/* Soft grey light behind everything; no colour in the UI itself. */
+[data-glass-backdrop] {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--cove-bg);
+}
+
+[data-glass-backdrop] > [data-light] {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(80px);
+}
+
+[data-glass-backdrop] > [data-light="1"] {
+  top: -12%;
+  left: 18%;
+  width: 46vw;
+  height: 46vw;
+  background: #3a3a3f;
+  opacity: 0.55;
+}
+
+[data-glass-backdrop] > [data-light="2"] {
+  right: -10%;
+  bottom: -18%;
+  width: 52vw;
+  height: 52vw;
+  background: #232327;
+  opacity: 0.9;
+}
+
+[data-glass-backdrop] > [data-light="3"] {
+  bottom: 8%;
+  left: -14%;
+  width: 34vw;
+  height: 34vw;
+  background: #2a2a2e;
+  opacity: 0.7;
+}
+
+/* "Hintergrund aus Spiel-Artwork": the artwork, strongly blurred and darkened. */
+[data-glass-backdrop] > img {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  filter: blur(80px) brightness(0.45) saturate(1.2);
+}
+
+/* ---------- Sidebar: a floating glass panel ---------- */
+
+:root[data-design="glass"] aside[data-sidebar] {
+  width: 248px;
+  margin: 16px 0 16px 16px;
+  border-radius: 32px;
+  overflow: hidden;
+}
+
+:root[data-design="glass"] aside[data-sidebar][data-collapsed] {
+  width: 80px;
+}
+
+:root[data-design="glass"] aside[data-sidebar] > div:last-child {
+  border-top: 0;
+}
+
+:root[data-design="glass"] aside[data-sidebar] nav a {
+  height: 44px;
+  font-size: 16px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+:root[data-design="glass"] aside[data-sidebar] nav a[aria-current="page"] {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+:root[data-design="glass"] [data-sidebar-label] {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The logo's rings are cut out of the square (the sidebar is glass here, so use the window colour). */
+:root[data-design="glass"] [data-cove-logo-rings] {
+  stroke: var(--cove-bg);
+}
+
+:root[data-design="glass"] [data-download-indicator] {
+  padding: 12px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  background: var(--glass-dark-bg);
+}
+
+/* ---------- Controls ---------- */
+
+:root[data-design="glass"] :is([data-variant], [data-chip], [role="tablist"][data-tabs], [role="radiogroup"][data-segmented]) {
+  border-radius: 999px;
+}
+
+:root[data-design="glass"] [data-variant="secondary"] {
+  background: var(--glass-chip);
+  border-color: var(--glass-border);
+}
+
+:root[data-design="glass"] [data-variant="secondary"]:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+:root[data-design="glass"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select) {
+  border-radius: 999px;
+}
+
+:root[data-design="glass"] textarea {
+  border-radius: 18px;
+}
+
+:root[data-design="glass"] [data-badge] {
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass-chip);
+  color: var(--cove-fg);
+  font-weight: 500;
+}
+
+/* Filter chips: glass pills, the active one white. */
+:root[data-design="glass"] [data-chip] {
+  height: 40px;
+  padding-inline: 16px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-dark-bg);
+  color: var(--cove-fg);
+}
+
+:root[data-design="glass"] [data-chip]:hover {
+  background: linear-gradient(var(--glass-hover), var(--glass-hover)), var(--glass-dark-bg);
+}
+
+:root[data-design="glass"] [data-chip][aria-pressed="true"] {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #111113;
+}
+
+:root[data-design="glass"] [data-chip][aria-pressed="true"] * {
+  color: rgb(17 17 19 / 0.7);
+}
+
+/* Tabs: a glass segmented control. */
+:root[data-design="glass"] [role="tablist"][data-tabs] {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--glass-dark-border);
+  background: var(--glass-dark-bg);
+  box-shadow: var(--glass-dark-shadow);
+}
+
+:root[data-design="glass"] [role="tablist"][data-tabs] > [role="tab"] {
+  height: 40px;
+  margin: 0;
+  padding-inline: 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+
+:root[data-design="glass"] [role="tablist"][data-tabs] > [role="tab"][aria-selected="true"] {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Store badge on library covers: translucent, no blur (one per grid item). */
+[data-cover-badge] {
+  display: none;
+}
+
+:root[data-design="glass"] [data-cover-badge] {
+  display: inline-flex;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  height: 24px;
+  align-items: center;
+  padding-inline: 10px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  background: rgb(17 17 19 / 0.55);
+  color: #f5f5f7;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+:root[data-design="glass"] dialog {
+  border-radius: var(--glass-panel-radius);
+}
+
+/* ---------- Pages ---------- */
+
+:root[data-design="glass"] [data-page] {
+  padding: 8px 16px 48px;
+}
+
+:root[data-design="glass"] [data-page-title] {
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+:root[data-design="glass"] [data-section-title] {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+/* Hero (Home): the artwork with a glass panel bottom left. */
+[data-glass-hero] {
+  position: relative;
+  height: 400px;
+  overflow: hidden;
+  border-radius: var(--glass-panel-radius);
+  border: 1px solid var(--glass-dark-border);
+}
+
+[data-glass-hero]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0) 60%);
+  pointer-events: none;
+}
+
+[data-glass-hero] [data-glass="panel"] {
+  z-index: 1;
+  border-radius: 28px;
+}
+
+.glass-hero-title {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Continue playing: artwork with a glass bar at the bottom. */
+[data-glass-card] {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid var(--glass-dark-border);
+}
+
+[data-glass-card] [data-glass="panel"] {
+  border-radius: 20px;
+}
+
+/* Game page: the banner behind, the cover in a glass frame, the info on a glass panel. */
+:root[data-design="glass"] header[data-game-hero] {
+  position: relative;
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto;
+  column-gap: 24px;
+  min-height: 420px;
+  padding: 24px;
+  overflow: hidden;
+  border: 1px solid var(--glass-dark-border);
+  border-radius: var(--glass-panel-radius);
+}
+
+:root[data-design="glass"] header[data-game-hero]::before {
+  content: "";
+  grid-column: 2;
+  grid-row: 2 / 4;
+  z-index: 1;
+  border-radius: 28px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+:root[data-design="glass"] header[data-game-hero] > [data-hero-banner] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+:root[data-design="glass"] header[data-game-hero] > [data-hero-banner] > * {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+:root[data-design="glass"] header[data-game-hero] [data-hero-cover] > * {
+  width: 100%;
+  border: 0;
+  border-radius: 18px;
+}
+
+:root[data-design="glass"] header[data-game-hero] > [data-hero-main] {
+  display: contents;
+}
+
+:root[data-design="glass"] header[data-game-hero] [data-hero-cover] {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  align-self: end;
+  z-index: 1;
+  width: 176px;
+  margin: 0;
+  border: 6px solid rgb(255 255 255 / 0.22);
+  border-radius: 24px;
+  box-shadow: var(--glass-shadow);
+}
+
+:root[data-design="glass"] header[data-game-hero] [data-hero-info] {
+  grid-column: 2;
+  grid-row: 2;
+  z-index: 2;
+  padding: 24px 28px 0;
+}
+
+:root[data-design="glass"] header[data-game-hero] [data-hero-info] h1 {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+:root[data-design="glass"] header[data-game-hero] > [data-hero-actions] {
+  grid-column: 2;
+  grid-row: 3;
+  z-index: 2;
+  margin: 0;
+  padding: 20px 28px 24px;
+}
+
+:root[data-design="glass"] header[data-game-hero] [data-hero-actions] > [aria-hidden] {
+  display: none;
+}
+
+/* Stat tiles. */
+:root[data-design="glass"] dl[data-stats] {
+  gap: 16px;
+  border: 0;
+  padding: 0;
+}
+
+:root[data-design="glass"] dl[data-stats] > div {
+  padding: 18px 20px;
+  border: 1px solid var(--glass-dark-border);
+  border-radius: 24px;
+  background: var(--glass-dark-bg);
+  box-shadow: var(--glass-dark-shadow);
+}
+
+:root[data-design="glass"] dl[data-stats] dd {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+}
+
+/* ---------- Look picker previews ---------- */
+
+[data-look-preview] {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  height: 120px;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--cove-bg);
+}
+
+[data-design-scope="glass"][data-look-preview] {
+  background: radial-gradient(60% 70% at 30% 10%, #3a3a3f, transparent), radial-gradient(60% 60% at 90% 100%, #232327, transparent), #0a0a0b;
+}
+
+[data-design-scope="glass"] [data-look-preview-sidebar] {
+  border-radius: 12px;
+}
+
+[data-design-scope="glass"] [data-look-preview-card] {
+  border-radius: 10px;
+}
+
+[data-design-scope="glass"] [data-look-preview-pill] {
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design="glass"] :is(button, a):is([data-glass], [data-variant], [data-chip]):active:not(:disabled) {
+    transform: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
+/* The cross-fade between the looks (Settings → Design, first start). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+}
+
+:root[data-design="glass"] [role="radiogroup"][data-segmented] > * {
+  border-radius: 999px;
+}
+
+/* Badges over bright artwork stay readable. */
+:root[data-design="glass"] :is([data-glass-hero], header[data-game-hero]) [data-badge] {
+  background: rgb(17 17 19 / 0.32);
+}

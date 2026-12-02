@@ -81,9 +81,27 @@
       <caption>Statistics</caption>
       <image>https://raw.githubusercontent.com/bjoernhar10/Cove-Launcher/main/docs/screenshots/stats.png</image>
     </screenshot>
+    <screenshot>
+      <caption>Liquid Glass</caption>
+      <image>https://raw.githubusercontent.com/bjoernhar10/Cove-Launcher/main/docs/screenshots/glass-home.png</image>
+    </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.5.0" date="2026-12-02">
+      <description>
+        <p>A second look: Liquid Glass.</p>
+        <ul>
+          <li>Liquid Glass: floating glass panels over your games' artwork, a large hero on Home,
+          a new game page and glass filter chips. Classic stays exactly as it was.</li>
+          <li>Settings → Design picks the look; Liquid Glass has a glass intensity, "Reduce
+          transparency" and an optional background from the artwork of the game played last.</li>
+          <li>The system's "Reduce transparency" (macOS) and switched-off transparency effects
+          (Windows) turn the glass into solid panels.</li>
+          <li>The first start asks for the look; after the update a short hint points to it.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.4.0" date="2026-12-02">
       <description>
         <p>A guided first start, handheld polish and a native feel on macOS.</p>

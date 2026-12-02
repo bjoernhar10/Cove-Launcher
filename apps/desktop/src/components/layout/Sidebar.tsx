@@ -66,6 +66,7 @@ function DownloadIndicator({ collapsed }: { collapsed: boolean }) {
   return (
     <NavLink
       to="/downloads"
+      data-download-indicator
       aria-label={t.sidebar.downloadRunning(running.game.title, pct)}
       title={collapsed ? `${running.game.title} · ${pct}` : undefined}
       className={cx("mb-2 block rounded-md transition-colors duration-150 ease-out hover:bg-hover", collapsed ? "mx-auto w-10 px-2 py-2" : "mx-0 px-3 py-2")}
@@ -101,7 +102,7 @@ function RecentGames() {
   if (recent.length === 0) return null;
   return (
     <nav aria-label={t.sidebar.recent} className="mt-6 flex min-h-0 flex-col gap-1 overflow-hidden px-3">
-      <p className="px-3 pb-1 text-xs text-fg-subtle">{t.sidebar.recent}</p>
+      <p data-sidebar-label className="px-3 pb-1 text-xs text-fg-subtle">{t.sidebar.recent}</p>
       {recent.map(({ game }) => (
         <NavLink
           key={game.id}
@@ -164,6 +165,7 @@ export function Sidebar() {
     <aside
       aria-label={t.sidebar.mainNav}
       data-sidebar
+      data-collapsed={collapsed || undefined}
       className={cx(
         "flex shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200 ease-out",
         // macOS: wide enough for the traffic lights when collapsed.

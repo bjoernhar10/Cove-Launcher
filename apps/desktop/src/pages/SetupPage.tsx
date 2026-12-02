@@ -12,11 +12,12 @@ import { type Messages, useMessages } from "../i18n/index.ts";
 import { cx } from "../lib/cx.ts";
 import { SOURCE_LABELS } from "../lib/labels.ts";
 import { StoreAccounts } from "./settings/AccountsTab.tsx";
-import { usePreferences } from "../stores/preferences.ts";
+import { useDesign, usePreferences } from "../stores/preferences.ts";
+import { LookPicker } from "../features/LookPicker.tsx";
 import { invalidateQueries } from "../stores/query.ts";
 import { errorMessage, toast } from "../stores/toasts.ts";
 
-type Step = "find" | "stores" | "done";
+type Step = "look" | "find" | "stores" | "done";
 
 const LAUNCHER_NAMES: Record<ExternalLauncher, string> = {
   heroic: "Heroic",
@@ -95,9 +96,9 @@ async function bring(sources: Source[]): Promise<number> {
   return added;
 }
 
-function Steps({ step }: { step: Step }) {
+function Steps({ step, withLook }: { step: Step; withLook: boolean }) {
   const t = useMessages();
-  const order: Step[] = ["find", "stores", "done"];
+  const order: Step[] = withLook ? ["look", "find", "stores", "done"] : ["find", "stores", "done"];
   const current = order.indexOf(step);
   // The last step is done as soon as it shows.
   const doneUpTo = step === "done" ? order.length : current;
@@ -216,6 +217,41 @@ function FindStep({ onNext }: { onNext: () => void }) {
   );
 }
 
+/** First start only: Classic or Liquid Glass, applied at once. "Überspringen" keeps Classic. */
+function LookStep({ onNext }: { onNext: () => void }) {
+  const t = useMessages();
+  const design = useDesign();
+  const setDesign = usePreferences((s) => s.setDesign);
+  return (
+    <>
+      <h2 className="text-base font-semibold text-fg">{t.design.chooseTitle}</h2>
+      <p className="mt-1 mb-4 text-sm text-fg-muted">{t.design.chooseText}</p>
+      <LookPicker value={design} onChange={setDesign} />
+      <p className="mt-3 text-xs text-fg-subtle">{t.design.lookHint}</p>
+      <Footer>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setDesign("classic");
+            onNext();
+          }}
+        >
+          {t.setup.skip}
+        </Button>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setDesign(design);
+            onNext();
+          }}
+        >
+          {t.setup.next}
+        </Button>
+      </Footer>
+    </>
+  );
+}
+
 function StoresStep({ onNext }: { onNext: () => void }) {
   const t = useMessages();
   return (
@@ -282,9 +318,18 @@ function Footer({ children }: { children: ReactNode }) {
 /** First start: find the games on this computer, connect stores, done. Settings → Allgemein opens it again. */
 export function SetupPage() {
   const t = useMessages();
+  const settings = useQuery("settings", api.settings.getSettings);
+  // The look comes first while none was ever chosen; decided once, so the step stays while picking.
+  const [withLook, setWithLook] = useState<boolean | null>(null);
   const [step, setStep] = useState<Step>("find");
   const finishSetup = usePreferences((s) => s.finishSetup);
   const navigate = useNavigate();
+
+  if (withLook === null && settings.status !== "loading") {
+    const look = settings.status === "success" && settings.data.appearance.design === null && usePreferences.getState().design === null;
+    setWithLook(look);
+    if (look) setStep("look");
+  }
 
   // Once someone has seen it, Cove doesn't open it by itself again.
   useEffect(() => {
@@ -309,8 +354,15 @@ export function SetupPage() {
           )
         }
       />
-      <Steps step={step} />
-      {step === "find" && (
+      {withLook !== null && <Steps step={step} withLook={withLook} />}
+      {withLook !== null && step === "look" && (
+        <LookStep
+          onNext={() => {
+            setStep("find");
+          }}
+        />
+      )}
+      {withLook !== null && step === "find" && (
         <FindStep
           onNext={() => {
             setStep("stores");

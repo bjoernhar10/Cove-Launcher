@@ -81,6 +81,10 @@ pub fn default_settings(home: Option<&PathBuf>) -> AppSettings {
         appearance: AppearanceSettings {
             theme: "system".into(),
             accent: "blue".into(),
+            design: None,
+            glass_intensity: "normal".into(),
+            reduce_transparency: false,
+            artwork_background: false,
         },
         library: LibrarySettings {
             scan_folders: Vec::new(),

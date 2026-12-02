@@ -11,9 +11,13 @@ import { applyAppearance, usePreferences } from "./stores/preferences.ts";
 function useAppearance(): void {
   const accent = usePreferences((s) => s.accent);
   const systemAccent = usePreferences((s) => s.systemAccent);
+  const design = usePreferences((s) => s.design);
+  const glassIntensity = usePreferences((s) => s.glassIntensity);
+  const reduceTransparency = usePreferences((s) => s.reduceTransparency);
+  const systemReduceTransparency = usePreferences((s) => s.systemReduceTransparency);
   useEffect(() => {
-    applyAppearance(accent, systemAccent);
-  }, [accent, systemAccent]);
+    applyAppearance({ ...usePreferences.getState(), accent, systemAccent, design, glassIntensity, reduceTransparency, systemReduceTransparency });
+  }, [accent, systemAccent, design, glassIntensity, reduceTransparency, systemReduceTransparency]);
 }
 
 export function App() {

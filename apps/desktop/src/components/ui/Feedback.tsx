@@ -81,7 +81,7 @@ export function ProgressBar({ value, max, label, className, tone = "accent" }: P
 
 export function Badge({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex h-5 items-center rounded-md border border-border px-2 text-xs text-fg-muted", className)}>
+    <span data-badge className={cx("inline-flex h-5 items-center rounded-md border border-border px-2 text-xs text-fg-muted", className)}>
       {children}
     </span>
   );

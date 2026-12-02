@@ -35,7 +35,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={cx("inline-flex rounded-md border border-border bg-sidebar p-1", className)}>
+    <div role="radiogroup" data-segmented aria-label={label} className={cx("inline-flex rounded-md border border-border bg-sidebar p-1", className)}>
       {options.map((option, index) => {
         const selected = option.value === value;
         const Icon = option.icon;

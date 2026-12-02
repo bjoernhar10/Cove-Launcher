@@ -13,12 +13,13 @@ import { useProton } from "../../stores/proton.ts";
 import { invalidateQueries } from "../../stores/query.ts";
 import { toast } from "../../stores/toasts.ts";
 import { formatMoney } from "../../lib/format.ts";
-import { syncAppearanceWithCore, usePreferences } from "../../stores/preferences.ts";
+import { syncAppearanceWithCore, useDesign, usePreferences } from "../../stores/preferences.ts";
 import { useRunningGames } from "../../stores/running.ts";
 import { usePlugins } from "../../stores/plugins.ts";
 import { isMac } from "../../lib/env.ts";
 import { Toaster } from "../ui/Toaster.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
+import { GlassBackdrop } from "./GlassBackdrop.tsx";
 import { MacMenu } from "./MacMenu.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { Topbar } from "./Topbar.tsx";
@@ -32,6 +33,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const tv = location.pathname.startsWith("/tv");
+  const glass = useDesign() === "glass";
   useGamepadNavigation();
   useEffect(() => connectGamepads(), [connectGamepads]);
 
@@ -45,6 +47,15 @@ export function AppShell() {
       ([settings, hint, library]) => {
         const prefs = usePreferences.getState();
         if (library.length > 0) prefs.finishSetup();
+        // After the update to the two looks: say once that Liquid Glass exists (the setup asks new users itself).
+        if (settings.appearance.design === null && prefs.design === null && (library.length > 0 || prefs.setupDone)) {
+          prefs.setDesign("classic");
+          toast(messages().design.newHint, "neutral", {
+            title: messages().design.newTitle,
+            action: { label: messages().design.newAction, to: "/settings/appearance" },
+            durationMs: 12_000,
+          });
+        }
         if ((settings.general.startInTvMode || hint) && !window.location.hash.startsWith("#/tv")) void navigate("/tv");
         else if (library.length === 0 && !prefs.setupDone && !window.location.hash.startsWith("#/tv")) void navigate("/setup");
       },
@@ -143,6 +154,7 @@ export function AppShell() {
   if (tv) {
     return (
       <>
+        {glass && <GlassBackdrop />}
         <Outlet />
         <Toaster />
         {isMac && <MacMenu />}
@@ -158,8 +170,9 @@ export function AppShell() {
       >
         {messages().sidebar.skipToContent}
       </a>
+      {glass && <GlassBackdrop />}
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col bg-bg">
+      <div data-shell-content className="flex min-w-0 flex-1 flex-col bg-bg">
         <Topbar />
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
           <Outlet />

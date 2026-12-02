@@ -105,6 +105,7 @@ macro_rules! cove_handlers {
             $crate::commands::window_title_double_click,
             $crate::commands::app_quit,
             $crate::commands::system_accent,
+            $crate::commands::system_reduce_transparency,
             $crate::commands::window_set_fullscreen,
             $crate::commands::wishlist_list,
             $crate::commands::wishlist_add,

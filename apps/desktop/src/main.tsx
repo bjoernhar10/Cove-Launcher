@@ -6,8 +6,8 @@ import { detectPlatform } from "./lib/env.ts";
 import { applyAppearance, usePreferences } from "./stores/preferences.ts";
 import "./styles/global.css";
 
-// Apply the persisted accent before the first paint to avoid a flash.
-applyAppearance(usePreferences.getState().accent, usePreferences.getState().systemAccent);
+// Apply the persisted look and accent before the first paint to avoid a flash.
+applyAppearance(usePreferences.getState());
 document.documentElement.lang = language();
 // macOS gets its own conventions (system font, native scroll bars, vibrancy behind the sidebar).
 document.documentElement.dataset.platform = detectPlatform();

@@ -1140,9 +1140,22 @@ export interface GeneralSettings {
   discordStatus: boolean;
 }
 
+/** The look: "classic" (calm, flat, the default) or "glass" (Liquid Glass, dark only). */
+export type DesignTheme = "classic" | "glass";
+/** How strong Liquid Glass panels blur and shine. */
+export type GlassIntensity = "subtle" | "normal";
+
 export interface AppearanceSettings {
   theme: ThemePreference;
   accent: AccentColor;
+  /** The chosen look; null until the user picked one (first start or the hint after an update) = Classic. */
+  design: DesignTheme | null;
+  /** Liquid Glass only. */
+  glassIntensity: GlassIntensity;
+  /** Liquid Glass only: solid panels instead of glass. */
+  reduceTransparency: boolean;
+  /** Liquid Glass only: the blurred artwork of the last played game behind everything. */
+  artworkBackground: boolean;
 }
 
 export interface LibrarySettings {

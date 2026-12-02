@@ -113,3 +113,8 @@ export function subscribeMenu(handler: (action: string) => void): () => void {
 export function systemAccent(): Promise<AccentColor | null> {
   return call("system_accent", {});
 }
+
+/** The system asks for less transparency (macOS, Windows); Liquid Glass then shows solid panels. */
+export function reduceTransparency(): Promise<boolean> {
+  return call("system_reduce_transparency", {});
+}

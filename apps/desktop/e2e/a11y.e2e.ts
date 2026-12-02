@@ -31,8 +31,8 @@ const PAGES = [
   "/settings/about",
 ];
 
-async function expectAccessible(page: Page, route: string): Promise<void> {
-  await openCove(page, route);
+async function expectAccessible(page: Page, route: string, params: Record<string, string> = {}): Promise<void> {
+  await openCove(page, route, params);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
   await expectNoViolations(page);
@@ -50,6 +50,15 @@ test.describe("WCAG 2.1 AA", () => {
   for (const route of PAGES) {
     test(route, async ({ page }) => {
       await expectAccessible(page, route);
+    });
+  }
+});
+
+test.describe("WCAG 2.1 AA in Liquid Glass", () => {
+  for (const route of ["/", "/library", "/library/game-0", "/catalogue", "/downloads", "/wishlist", "/stats", "/settings/appearance"]) {
+    test(route, async ({ page }) => {
+      await expectAccessible(page, route, { design: "glass" });
+      await expect(page.locator("html")).toHaveAttribute("data-design", "glass");
     });
   }
 });

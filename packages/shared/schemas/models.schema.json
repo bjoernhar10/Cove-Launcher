@@ -249,13 +249,40 @@
         "accent": {
           "$ref": "#/definitions/AccentColor"
         },
+        "artworkBackground": {
+          "description": "Liquid Glass only: the blurred artwork of the last played game behind everything.",
+          "type": "boolean"
+        },
+        "design": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DesignTheme"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chosen look; null until the user picked one (first start or the hint after an update) = Classic."
+        },
+        "glassIntensity": {
+          "$ref": "#/definitions/GlassIntensity",
+          "description": "Liquid Glass only."
+        },
+        "reduceTransparency": {
+          "description": "Liquid Glass only: solid panels instead of glass.",
+          "type": "boolean"
+        },
         "theme": {
           "$ref": "#/definitions/ThemePreference"
         }
       },
       "required": [
         "theme",
-        "accent"
+        "accent",
+        "design",
+        "glassIntensity",
+        "reduceTransparency",
+        "artworkBackground"
       ],
       "type": "object"
     },
@@ -761,6 +788,14 @@
         "enabled"
       ],
       "type": "object"
+    },
+    "DesignTheme": {
+      "description": "The look: \"classic\" (calm, flat, the default) or \"glass\" (Liquid Glass, dark only).",
+      "enum": [
+        "classic",
+        "glass"
+      ],
+      "type": "string"
     },
     "DirectDownloadInput": {
       "additionalProperties": false,
@@ -2068,6 +2103,14 @@
         "sports",
         "horror",
         "indie"
+      ],
+      "type": "string"
+    },
+    "GlassIntensity": {
+      "description": "How strong Liquid Glass panels blur and shine.",
+      "enum": [
+        "subtle",
+        "normal"
       ],
       "type": "string"
     },

@@ -86,6 +86,14 @@ pub fn validate(settings: &AppSettings) -> AppResult<()> {
     {
         return invalid(tr!("Unbekannte Akzentfarbe.", "Unknown accent colour."));
     }
+    let appearance = &settings.appearance;
+    if !matches!(
+        appearance.design.as_deref(),
+        None | Some("classic" | "glass")
+    ) || !["subtle", "normal"].contains(&appearance.glass_intensity.as_str())
+    {
+        return invalid(tr!("Unbekanntes Design.", "Unknown theme."));
+    }
     if !["de", "en"].contains(&settings.general.language.as_str()) {
         return invalid(tr!("Unbekannte Sprache.", "Unknown language."));
     }
@@ -179,6 +187,10 @@ pub(crate) mod tests {
             appearance: AppearanceSettings {
                 theme: "system".into(),
                 accent: "blue".into(),
+                design: None,
+                glass_intensity: "normal".into(),
+                reduce_transparency: false,
+                artwork_background: false,
             },
             library: LibrarySettings {
                 scan_folders: vec![],
@@ -248,8 +260,37 @@ pub(crate) mod tests {
             Err(AppError::InvalidInput(_))
         ));
         let mut bad = defaults();
+        bad.appearance.design = Some("neon".into());
+        assert!(save(&pool, &bad).await.is_err());
+        let mut bad = defaults();
+        bad.appearance.glass_intensity = "max".into();
+        assert!(save(&pool, &bad).await.is_err());
+        let mut bad = defaults();
         bad.downloads.max_concurrent = 9;
         assert!(save(&pool, &bad).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn an_appearance_from_before_the_designs_has_no_look_chosen() {
+        let pool = open_in_memory().await.unwrap();
+        sqlx::query(
+            "INSERT INTO settings VALUES ('appearance', '{\"theme\": \"dark\", \"accent\": \"teal\"}')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let loaded = load(&pool, &defaults()).await.unwrap().appearance;
+        assert_eq!(loaded.accent, "teal");
+        assert_eq!(loaded.design, None);
+        assert_eq!(loaded.glass_intensity, "normal");
+        let mut glass = defaults();
+        glass.appearance.design = Some("glass".into());
+        glass.appearance.artwork_background = true;
+        save(&pool, &glass).await.unwrap();
+        assert_eq!(
+            load(&pool, &defaults()).await.unwrap().appearance,
+            glass.appearance
+        );
     }
 
     #[tokio::test]

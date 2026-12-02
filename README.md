@@ -29,6 +29,13 @@ No ads, no social feed, no account of its own.
 | ![Downloads on a schedule](docs/screenshots/schedule.png) | ![Games from Ubisoft Connect, Battle.net, the Xbox app, the EA app and Bottles](docs/screenshots/launchers.png) |
 | ![Notes for every game](docs/screenshots/notes.png) | ![Screenshots from Steam, the Xbox Game Bar and the game folder](docs/screenshots/screenshots.png) |
 
+**Liquid Glass**, the second look (Settings → Design):
+
+| | |
+|---|---|
+| ![Liquid Glass: Home](docs/screenshots/glass-home.png) | ![Liquid Glass: game page](docs/screenshots/glass-game.png) |
+| ![Liquid Glass: My Library](docs/screenshots/glass-library.png) | ![Settings → Design](docs/screenshots/glass-design.png) |
+
 <sub>The screenshots show invented demo games with drawn artwork.</sub>
 
 ## Features
@@ -54,6 +61,9 @@ No ads, no social feed, no account of its own.
   made for Xbox, PlayStation, Switch and Steam Deck controllers. The buttons on screen match your
   controller (A or ✕, B or ○ …). On the Steam Deck's gaming mode Cove starts in it by itself; the
   controller also moves through the normal interface.
+- **Two looks:** Classic, calm and flat with one accent colour, or **Liquid Glass**: floating glass
+  panels over your games' artwork. Pick one at the first start or under Settings → Design;
+  "Reduce transparency" (yours or the system's) turns the glass into solid panels.
 - **Tidy:** grid or list, groups for installed games, favourites and each store, your own
   collections ("With friends", "Started" …), a length filter and a command palette (`Ctrl+K`).
   Stays smooth with thousands of games.

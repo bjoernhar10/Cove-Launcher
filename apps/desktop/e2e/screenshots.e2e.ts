@@ -250,4 +250,20 @@ test("screenshots", async ({ page }) => {
   await page.getByRole("radio", { name: "Other launchers" }).click();
   await settle(page);
   await page.screenshot({ path: `${OUT}/launchers.png` });
+  await page.keyboard.press("Escape");
+
+  // Liquid Glass (Settings → Design): the same demo, the other look.
+  await page.goto("/e2e.html?design=glass#/");
+  await expect(page.locator("html")).toHaveAttribute("data-design", "glass");
+  await seedDownloads(page, demo);
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/glass-home.png` });
+  for (const [route, name] of [
+    ["/library", "glass-library"],
+    [`/library/${first}`, "glass-game"],
+    ["/settings/appearance", "glass-design"],
+  ] as const) {
+    await go(page, route);
+    await page.screenshot({ path: `${OUT}/${name}.png` });
+  }
 });

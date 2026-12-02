@@ -926,9 +926,24 @@ pub struct GeneralSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppearanceSettings {
     pub theme: String,
     pub accent: String,
+    /// "classic" or "glass"; `None` until the user picked a look.
+    #[serde(default)]
+    pub design: Option<String>,
+    /// "subtle" or "normal" (Liquid Glass).
+    #[serde(default = "default_glass_intensity")]
+    pub glass_intensity: String,
+    #[serde(default)]
+    pub reduce_transparency: bool,
+    #[serde(default)]
+    pub artwork_background: bool,
+}
+
+fn default_glass_intensity() -> String {
+    "normal".into()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -5,6 +5,7 @@
  *
  * Rules (CLAUDE.md → Design-Regeln): neutral grays + ONE calm accent,
  * no gradients, no shadows, no glow, no blur. Cove is dark only.
+ * These are Classic's values; Liquid Glass overrides them in glass.css.
  *
  * `:root` holds the base set, `[data-theme="dark"]` (always set, also in index.html)
  * the values in use. Accent via <html data-accent="…">.
@@ -64,7 +65,8 @@
 }
 
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-design-scope="classic"] {
   --cove-bg: #161618;
   --cove-bg-sidebar: #1b1b1e;
   --cove-surface: #1e1e21;

@@ -22,10 +22,15 @@ pub fn title_double_click_action(value: Option<&str>) -> TitleDoubleClick {
 }
 
 /// Reads a key of the global defaults domain (`defaults read -g <key>`).
-#[cfg(target_os = "macos")]
 pub fn global_default(key: &str) -> Option<String> {
+    read_default("-g", key)
+}
+
+/// Reads a key of a defaults domain (`defaults read <domain> <key>`).
+#[cfg(target_os = "macos")]
+pub fn read_default(domain: &str, key: &str) -> Option<String> {
     let output = std::process::Command::new("defaults")
-        .args(["read", "-g", key])
+        .args(["read", domain, key])
         .output()
         .ok()?;
     output
@@ -35,7 +40,7 @@ pub fn global_default(key: &str) -> Option<String> {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn global_default(_key: &str) -> Option<String> {
+pub fn read_default(_domain: &str, _key: &str) -> Option<String> {
     None
 }
 

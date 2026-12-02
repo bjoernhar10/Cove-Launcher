@@ -13,7 +13,7 @@ beforeEach(() => {
     fakeItem("tidewater", "Tidewater"),
     fakeItem("orbit", "Orbit", { installed: false, executablePath: null, installPath: null, lastPlayedAt: null, playtimeMinutes: 0 }),
   ]);
-  usePreferences.setState({ accent: "blue", sidebarCollapsed: false, libraryView: "grid", libraryGroup: "all", libraryLength: "any", libraryProgress: "any" });
+  usePreferences.setState({ accent: "blue", design: null, glassIntensity: "normal", reduceTransparency: false, systemReduceTransparency: false, artworkBackground: false, sidebarCollapsed: false, libraryView: "grid", libraryGroup: "all", libraryLength: "any", libraryProgress: "any" });
 });
 
 /** "Installieren" is enabled once the folder was checked. */
@@ -232,8 +232,55 @@ describe("Settings", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(document.documentElement.dataset.accent).toBe("teal");
     await waitFor(() => {
-      expect(core.settings.appearance).toEqual({ theme: "dark", accent: "teal" });
+      expect(core.settings.appearance).toMatchObject({ theme: "dark", accent: "teal", design: "classic" });
     });
+    expect(document.documentElement.dataset.design).toBeUndefined();
+  });
+
+  it("switches to Liquid Glass and back, with its own options", async () => {
+    renderAt("/settings/appearance");
+    fireEvent.click(await screen.findByRole("radio", { name: /Liquid Glass/ }));
+    expect(document.documentElement.dataset.design).toBe("glass");
+    // Glass has no accent colour; its options replace the swatches.
+    expect(document.documentElement.dataset.accent).toBeUndefined();
+    expect(screen.queryByRole("radio", { name: /Petrol/ })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Dezent" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Transparenz reduzieren" }));
+    expect(document.documentElement.dataset.glass).toBe("subtle");
+    expect(document.documentElement.dataset.transparency).toBe("reduced");
+    await waitFor(() => {
+      expect(core.settings.appearance).toMatchObject({ design: "glass", glassIntensity: "subtle", reduceTransparency: true });
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /Classic/ }));
+    expect(document.documentElement.dataset.design).toBeUndefined();
+    expect(document.documentElement.dataset.transparency).toBeUndefined();
+    await waitFor(() => {
+      expect(core.settings.appearance.design).toBe("classic");
+    });
+  });
+
+  it("asks new users for their look first; skipping keeps Classic", async () => {
+    core.settings.appearance.design = null;
+    renderAt("/setup");
+    expect(await screen.findByRole("heading", { name: "Wähle deinen Look" })).toBeDefined();
+    fireEvent.click(screen.getByRole("radio", { name: /Liquid Glass/ }));
+    expect(document.documentElement.dataset.design).toBe("glass");
+    fireEvent.click(screen.getByRole("button", { name: "Überspringen" }));
+    expect(document.documentElement.dataset.design).toBeUndefined();
+    await waitFor(() => {
+      expect(core.settings.appearance.design).toBe("classic");
+    });
+    expect(screen.queryByRole("heading", { name: "Wähle deinen Look" })).toBeNull();
+  });
+
+  it("tells existing users once about Liquid Glass after the update", async () => {
+    core.settings.appearance.design = null;
+    renderAt("/");
+    expect(await screen.findByText("Neu: Liquid Glass")).toBeDefined();
+    await waitFor(() => {
+      expect(core.settings.appearance.design).toBe("classic");
+    });
+    expect(document.documentElement.dataset.design).toBeUndefined();
   });
 
   it("manages games folders and silent Steam in the library settings", async () => {

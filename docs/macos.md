@@ -48,10 +48,12 @@ describes what is macOS-specific, the decisions behind it and how to check a bui
 ## Decisions
 
 - **No `NSGlassEffectView` / native vibrancy views beyond the window effect.** Using AppKit views
-  directly needs Objective-C calls (`objc2`), which are `unsafe`; Cove has no `unsafe` code. The
-  window's own vibrancy (Tauri's `windowEffects`) and CSS cover the design. "Reduce transparency"
-  can be read with `defaults read com.apple.universalaccess reduceTransparency` when the glass
-  theme needs it.
+  directly needs Objective-C calls (`objc2`), which are `unsafe`; Cove has no `unsafe` code. Classic
+  uses the window's own vibrancy behind the sidebar (Tauri's `windowEffects`); Liquid Glass is CSS
+  glass on every system (`docs/themes.md`) and paints its own dark background over the vibrancy.
+  "Reduce transparency" (Accessibility → Display) is read with `defaults read
+  com.apple.universalaccess reduceTransparency` (`system_reduce_transparency`); Liquid Glass then
+  shows solid panels.
 - **Bundle identifier stays `app.cove.desktop`**, so data, keychain entries and updates of
   existing installs carry over.
 - **Two native builds instead of one universal binary.** The recommender sidecar is a PyInstaller
@@ -93,6 +95,9 @@ Nobody on the team has a Mac right now, so these checks are for whoever tests a 
 6. ⌘W hides the window, a click on the Dock icon brings it back; ⌘Q during a download asks first.
 7. Right-click a game in My Library: the system menu appears; "Favourite" toggles the star.
 8. Start a download: the Dock icon shows a badge and a progress bar.
-9. Settings → Appearance: "System" follows the accent colour set in System Settings.
-10. Steam installed: its games appear; a game started from Cove counts playtime.
-11. Sign in to a store, quit and restart Cove: still signed in (keychain).
+9. Settings → Design: "System" follows the accent colour set in System Settings.
+10. Settings → Design → Liquid Glass: the sidebar floats, the traffic lights still sit in its top
+    row; switch on "Reduce transparency" in System Settings → Accessibility → Display, bring Cove to
+    the front: the panels turn solid.
+11. Steam installed: its games appear; a game started from Cove counts playtime.
+12. Sign in to a store, quit and restart Cove: still signed in (keychain).

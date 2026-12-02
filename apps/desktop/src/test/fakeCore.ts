@@ -158,7 +158,7 @@ export const FAKE_SCAN: ScanCandidate[] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   general: { startInTvMode: false, language: "de", launchOnStartup: false, minimizeToTray: false, startPage: "home", discordStatus: false },
-  appearance: { theme: "dark", accent: "blue" },
+  appearance: { theme: "dark", accent: "blue", design: "classic", glassIntensity: "normal", reduceTransparency: false, artworkBackground: false },
   library: { scanFolders: [], scanOnStartup: false, gameFolders: ["/home/u/Games"], steamSilentStart: true, epicCloudSaves: true, gogCloudSaves: true, defaultProton: "latest", useUmu: true },
   downloads: { directory: "/home/u/Games", bandwidthLimitBytesPerSecond: null, maxConcurrent: 1, schedule: { enabled: false, from: "01:00", until: "07:00" }, autoUpdateGames: true },
   catalog: { useCoveService: true },
@@ -308,6 +308,8 @@ export interface FakeCore {
   power: PowerStatus | null;
   /** macOS: the system accent as the nearest Cove accent. */
   systemAccent: AccentColor | null;
+  /** The system asks for less transparency. */
+  reduceTransparency: boolean;
   /** `app_quit` was called. */
   quit: boolean;
   fullscreen: boolean;
@@ -506,6 +508,7 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
     tvHint: false,
     power: null,
     systemAccent: null,
+    reduceTransparency: false,
     quit: false,
     fullscreen: false,
     wishlist: [],
@@ -688,6 +691,7 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
       return null;
     },
     system_accent: () => core.systemAccent,
+    system_reduce_transparency: () => core.reduceTransparency,
     window_set_fullscreen: ({ fullscreen }) => {
       core.fullscreen = fullscreen;
       return null;

@@ -925,6 +925,26 @@ pub fn system_accent() -> Option<&'static str> {
     })
 }
 
+/// The system asks for less transparency: macOS' "Reduce transparency"
+/// (Accessibility → Display), Windows' "Transparency effects" switched off.
+/// Liquid Glass then shows solid panels. Linux has no such setting.
+#[tauri::command]
+pub fn system_reduce_transparency() -> bool {
+    #[cfg(windows)]
+    {
+        use winreg::enums::HKEY_CURRENT_USER;
+        winreg::RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            .and_then(|key| key.get_value::<u32, _>("EnableTransparency"))
+            .is_ok_and(|value| value == 0)
+    }
+    #[cfg(not(windows))]
+    {
+        crate::macos::read_default("com.apple.universalaccess", "reduceTransparency").as_deref()
+            == Some("1")
+    }
+}
+
 /// Quits Cove (macOS menu: after the webview asked about running downloads).
 #[tauri::command]
 pub fn app_quit<R: Runtime>(app: AppHandle<R>) {

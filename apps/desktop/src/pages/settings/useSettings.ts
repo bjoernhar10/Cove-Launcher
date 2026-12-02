@@ -2,7 +2,7 @@ import type { AppSettings } from "@cove/shared";
 import { api } from "../../api/index.ts";
 import { useQuery } from "../../hooks/useQuery.ts";
 import { queryClient } from "../../lib/queryClient.ts";
-import { usePreferences } from "../../stores/preferences.ts";
+import { appearanceSettings } from "../../stores/preferences.ts";
 import { invalidateQueries } from "../../stores/query.ts";
 import { errorMessage, toast } from "../../stores/toasts.ts";
 
@@ -16,8 +16,7 @@ export function useSettings(): {
   const query = useQuery("settings", api.settings.getSettings);
   const save = (fn: (s: AppSettings) => AppSettings): void => {
     if (query.status !== "success") return;
-    const { accent } = usePreferences.getState();
-    const next = { ...fn(query.data), appearance: { theme: "dark" as const, accent } };
+    const next = { ...fn(query.data), appearance: appearanceSettings() };
     query.update(() => next);
     const languageChanged = next.general.language !== query.data.general.language;
     api.settings.saveSettings(next).then(

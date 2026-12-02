@@ -22,11 +22,13 @@ the TS types (`packages/shared/src/methods.ts`), the JSON schema (`packages/shar
 
 ## Design rules (mandatory for every UI change)
 
+Cove has two looks (Settings → Design, `docs/themes.md`): **Classic**, the default, and **Liquid Glass**. The rules below are Classic's and hold for every component; Liquid Glass is the one exception to "no glass, blur, gradients, shadows", and it lives **only** in `styles/glass.css` (see the Liquid Glass rule at the end of this list).
+
 - **Clean, minimal, calm.** **Not** futuristic: no neon colours, no glow, no glassmorphism/blur, no gradients, no sci-fi fonts.
 - It should feel like Linear, Notion or Apple Music: lots of white space and clear typography.
 - **Font:** Inter (`@fontsource-variable/inter`, bundled locally, no CDN). Numbers are always tabular (`font-variant-numeric: tabular-nums`, class `.num`).
 - **Font sizes:** only 12 / 14 / 16 / 20 / 28 px (`text-xs` … `text-xl`).
-- **Colours:** neutral greys and **exactly one** calm accent colour (muted blue `#3B6FD8`). Cove is **dark only** (no light mode, no theme switch); `data-theme="dark"` is always set, also in `index.html`.
+- **Colours:** neutral greys and **exactly one** calm accent colour (muted blue `#3B6FD8`). Cove is **dark only** (no light mode; Liquid Glass is dark too); `data-theme="dark"` is always set, also in `index.html`.
 - **Spacing** on a 4px grid. **Radius** 8px, cards 12px.
 - **Separation** through subtle 1px borders (`border-border`), **no shadows**.
 - **Icons:** `lucide-react`, 18px, stroke width 1.75.
@@ -45,6 +47,7 @@ the TS types (`packages/shared/src/methods.ts`), the JSON schema (`packages/shar
 - **UI languages: German and English.** Never write UI text into a component: add it to `src/i18n/de.ts` **and** `src/i18n/en.ts` (same keys; `i18n.test.ts` fails on missing keys or umlauts in English) and read it with `useMessages()` (components) or `messages()` (other code). Texts with values are functions (`(title: string) => …`). Label tables use `localized()`. Formats come from `lib/format.ts` (locale follows the language). The main navigation labels Home, Catalogue, My Library, Downloads, Settings stay English in both languages on purpose.
 - Cove's own logo is `components/ui/CoveLogo.tsx` (light square, dark rings, drawn with theme tokens); the app icons are generated from `src-tauri/icons/icon.svg` with `npx tauri icon <1024px png> -o src-tauri/icons` (delete the android/ios folders it creates).
 - Store logos (`components/ui/StoreIcon.tsx`, Simple Icons, CC0) are drawn in the current text colour at 18px, never in brand colours.
+- **Liquid Glass** (`appearance.design = "glass"`, dark only): `<html data-design="glass">` plus `data-glass` (`subtle`/`normal`) and `data-transparency="reduced"`, set by `applyAppearance` (`stores/preferences.ts`). **Classic must never change by a pixel:** Classic sets none of these attributes, every glass rule in `styles/glass.css` starts with `:root[data-design="glass"]` (or a look preview's `data-design-scope`), and components only add data attributes (`data-glass="panel" | "content"`, `data-chip`, `data-variant`, `data-game-hero` …) or a small `useDesign() === "glass"` branch where the layout really differs (Home's hero, the toolbar capsules). After a UI change run `COVE_VISUAL=1 npx playwright test visual` (36 Classic pages at 0 pixels difference). Glass values (tokens, panel gradient, shadows, radii) live only in `glass.css`. No colour of its own: the accent is white, colour comes from the artwork. Backdrop blur only where something sharp lies behind the glass (panels over artwork); sidebar, toolbar and content panels sit on the blurred window background and get none, never per grid item (`performance.e2e.ts` scrolls 2500 games in both looks). Solid panels when transparency is reduced (setting, `system_reduce_transparency`: macOS' "Reduce transparency", Windows' transparency effects off) or `backdrop-filter` is missing. The look is stored in the core and in localStorage (first paint without a flash); `null` = never chosen: the setup asks first (`LookPicker`), existing users get one hint after the update.
 
 ## Code rules
 
