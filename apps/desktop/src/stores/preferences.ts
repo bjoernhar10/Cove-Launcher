@@ -21,6 +21,8 @@ export function collectionGroup(id: CollectionId): LibraryGroup {
 
 interface PreferencesState {
   accent: AccentColor;
+  /** The system accent as the nearest Cove accent (macOS, for `accent: "system"`). */
+  systemAccent: AccentColor;
   sidebarCollapsed: boolean;
   libraryView: LibraryView;
   libraryGroup: LibraryGroup;
@@ -28,6 +30,8 @@ interface PreferencesState {
   libraryProgress: ProgressFilter;
   /** Statistics page: "all" or a year. */
   statsRange: string;
+  /** The first-start setup was shown (or the library already had games). */
+  setupDone: boolean;
   setAccent: (accent: AccentColor) => void;
   toggleSidebar: () => void;
   setLibraryView: (view: LibraryView) => void;
@@ -35,6 +39,7 @@ interface PreferencesState {
   setLibraryLength: (length: LengthFilter) => void;
   setLibraryProgress: (progress: ProgressFilter) => void;
   setStatsRange: (range: string) => void;
+  finishSetup: () => void;
 }
 
 /** Client-side UI preferences, persisted in localStorage so the accent applies before first paint. */
@@ -42,12 +47,14 @@ export const usePreferences = create<PreferencesState>()(
   persist(
     (set) => ({
       accent: "blue",
+      systemAccent: "blue",
       sidebarCollapsed: false,
       libraryView: "grid",
       libraryGroup: "all",
       libraryLength: "any",
       libraryProgress: "any",
       statsRange: "all",
+      setupDone: false,
       setAccent: (accent) => {
         set({ accent });
       },
@@ -69,20 +76,24 @@ export const usePreferences = create<PreferencesState>()(
       setStatsRange: (statsRange) => {
         set({ statsRange });
       },
+      finishSetup: () => {
+        set({ setupDone: true });
+      },
     }),
     { name: "cove.preferences" },
   ),
 );
 
 /** Applies the (only, dark) theme and the accent to <html>. Called before first render and on every change. */
-export function applyAppearance(accent: AccentColor): void {
+export function applyAppearance(chosen: AccentColor, systemAccent: AccentColor = "blue"): void {
+  const accent = chosen === "system" ? systemAccent : chosen;
   const root = document.documentElement;
   root.dataset.theme = "dark";
   if (accent === "blue") delete root.dataset.accent;
   else root.dataset.accent = accent;
 }
 
-const ACCENTS: readonly AccentColor[] = ["blue", "teal", "sage", "plum", "clay"];
+const ACCENTS: readonly AccentColor[] = ["blue", "teal", "sage", "plum", "clay", "system"];
 
 /**
  * Keeps accent and language in sync with the core's settings: the stored values win

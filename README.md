@@ -192,8 +192,11 @@ distribution has them (as recommended packages, so a missing one never blocks th
 the AppImage, install them with your package manager if you want them, e.g.
 `sudo dnf install mangohud gamemode gamescope`.
 
-The macOS builds are not notarized yet: if macOS refuses to open Cove, right-click it in
-Applications and choose **Open**.
+Cove needs macOS 12 (Monterey) or newer. The macOS builds are not signed with an Apple Developer
+ID yet, so macOS refuses to open Cove the first time. On macOS 15 and newer, open **System
+Settings → Privacy & Security** and choose **Open Anyway** next to the note about Cove; on older
+versions, right-click Cove in Applications and choose **Open**. Alternatively, in Terminal:
+`xattr -dr com.apple.quarantine /Applications/Cove.app`. Details: [docs/macos.md](docs/macos.md).
 
 ## Build from source
 

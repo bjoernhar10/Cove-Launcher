@@ -55,6 +55,42 @@ test.describe("TV-Modus", () => {
     await expect(page.getByRole("navigation", { name: "Bereiche" })).toBeVisible();
   });
 
+  test("Handheld: Uhr und Akku, Schnellmenü beendet das laufende Spiel, Größe passt zum Bildschirm", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openCove(page, "/library/game-0");
+    await page.evaluate(() => {
+      (window as unknown as { __cove: { core: { power: unknown } } }).__cove.core.power = { percent: 76, charging: false };
+    });
+    const title = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
+    await page.getByRole("button", { name: "Spielen", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Läuft", exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "TV-Modus" }).click();
+    await expect(page.getByRole("img", { name: "Akku 76 %" })).toBeVisible();
+    await expect(page.locator("header time")).toHaveText(/\d{2}:\d{2}/);
+    // Steam Deck size: no extra zoom, so more games fit.
+    const root = page.locator("[data-tv] > div");
+    await expect(root).toHaveAttribute("style", /zoom: 1;/);
+
+    // View / Select opens the quick menu; quitting the game takes it out of the list.
+    await pad(page, "view");
+    const menu = page.getByRole("dialog", { name: "Schnellmenü" });
+    await expect(menu.getByText(title, { exact: true })).toBeVisible();
+    await menu.getByRole("button", { name: "Spiel beenden" }).click();
+    await expect(menu.getByText(title, { exact: true })).toHaveCount(0);
+    await pad(page, "back");
+    await expect(menu).toBeHidden();
+
+    // A TV-sized window draws everything 1.5 times larger.
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expect(root).toHaveAttribute("style", /zoom: 1.5;/);
+
+    // The touch button opens it too, and it leads back to the desktop.
+    await page.getByRole("button", { name: "Schnellmenü" }).click();
+    await menu.getByRole("button", { name: "Zum Desktop-Modus" }).click();
+    await expect(page.getByRole("navigation", { name: "Bereiche" })).toBeVisible();
+  });
+
   test("Status und Sterne auf der TV-Spielseite mit dem Steuerkreuz setzen", async ({ page }) => {
     await openCove(page, "/");
     await page.evaluate(() => {
@@ -64,8 +100,11 @@ test.describe("TV-Modus", () => {
     await expect(status).toBeVisible();
     await expect(page.locator("[data-tv-play] button")).toBeFocused();
 
-    // Down leaves the play button for the status row; confirm picks a status.
+    // Down leaves the play button for the status row (which button depends on the
+    // screen size); left to the first, then right; confirm picks a status.
     await pad(page, "down");
+    await expect(status.locator(":focus")).toHaveCount(1);
+    for (let i = 0; i < 5; i += 1) await pad(page, "left");
     await expect(status.getByRole("button").first()).toBeFocused();
     await pad(page, "right");
     await pad(page, "right");

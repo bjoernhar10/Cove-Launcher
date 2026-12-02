@@ -2,11 +2,12 @@ import { useMessages } from "../../i18n/index.ts";
 import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { useHistoryNav } from "../../hooks/useHistoryNav.ts";
 import { useHotkey } from "../../hooks/useHotkey.ts";
-import { modKeyLabel } from "../../lib/env.ts";
+import { altKeyLabel, isMac, modKeyLabel } from "../../lib/env.ts";
 import { usePreferences } from "../../stores/preferences.ts";
 import { useUi } from "../../stores/ui.ts";
 import { Button } from "../ui/Button.tsx";
 import { Kbd } from "../ui/Feedback.tsx";
+import { dragRegion } from "./macWindow.ts";
 import { WindowControls } from "./WindowControls.tsx";
 
 /** Top bar = custom title bar: drag region, history, global search, window buttons. */
@@ -23,7 +24,7 @@ export function Topbar() {
   useHotkey("ArrowRight", () => { if (canForward) forward(); }, { alt: true });
 
   return (
-    <header data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
+    <header {...dragRegion()} className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
       <Button
         variant="ghost"
         size="sm"
@@ -32,15 +33,15 @@ export function Topbar() {
         label={`${collapsed ? t.topbar.expandSidebar : t.topbar.collapseSidebar} (${modKeyLabel}+B)`}
         onClick={toggleSidebar}
       />
-      <Button variant="ghost" size="sm" iconOnly icon={ArrowLeft} label={`${t.topbar.back} (Alt+←)`} disabled={!canBack} onClick={back} />
-      <Button variant="ghost" size="sm" iconOnly icon={ArrowRight} label={`${t.topbar.forward} (Alt+→)`} disabled={!canForward} onClick={forward} />
+      <Button variant="ghost" size="sm" iconOnly icon={ArrowLeft} label={`${t.topbar.back} (${altKeyLabel}+←)`} disabled={!canBack} onClick={back} />
+      <Button variant="ghost" size="sm" iconOnly icon={ArrowRight} label={`${t.topbar.forward} (${altKeyLabel}+→)`} disabled={!canForward} onClick={forward} />
 
       <button
         type="button"
         onClick={() => {
           openPalette(true);
         }}
-        aria-keyshortcuts="Control+K"
+        aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
         className="ml-3 flex h-8 w-full max-w-sm items-center gap-2 rounded-md border border-border bg-sidebar px-3 text-sm text-fg-subtle transition-colors duration-150 ease-out hover:border-border-strong"
       >
         <Search aria-hidden />
@@ -51,8 +52,8 @@ export function Topbar() {
         </span>
       </button>
 
-      <div data-tauri-drag-region className="h-full flex-1" />
-      <WindowControls />
+      <div {...dragRegion(false)} className="h-full flex-1" />
+      {!isMac && <WindowControls />}
     </header>
   );
 }

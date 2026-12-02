@@ -13,11 +13,13 @@ import { useProton } from "../../stores/proton.ts";
 import { invalidateQueries } from "../../stores/query.ts";
 import { toast } from "../../stores/toasts.ts";
 import { formatMoney } from "../../lib/format.ts";
-import { syncAppearanceWithCore } from "../../stores/preferences.ts";
+import { syncAppearanceWithCore, usePreferences } from "../../stores/preferences.ts";
 import { useRunningGames } from "../../stores/running.ts";
 import { usePlugins } from "../../stores/plugins.ts";
+import { isMac } from "../../lib/env.ts";
 import { Toaster } from "../ui/Toaster.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
+import { MacMenu } from "./MacMenu.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { Topbar } from "./Topbar.tsx";
 
@@ -33,14 +35,18 @@ export function AppShell() {
   useGamepadNavigation();
   useEffect(() => connectGamepads(), [connectGamepads]);
 
-  // The TV mode at the start (once): when asked for, and always on the Steam Deck's gaming mode.
+  // At the start (once): the TV mode when asked for and always on the Steam Deck's gaming mode;
+  // otherwise the setup while the library is still empty and the setup was never shown.
   const startChecked = useRef(false);
   useEffect(() => {
     if (startChecked.current) return;
     startChecked.current = true;
-    Promise.all([api.settings.getSettings(), api.gamepad.tvHint()]).then(
-      ([settings, hint]) => {
+    Promise.all([api.settings.getSettings(), api.gamepad.tvHint(), api.library.listLibrary()]).then(
+      ([settings, hint, library]) => {
+        const prefs = usePreferences.getState();
+        if (library.length > 0) prefs.finishSetup();
         if ((settings.general.startInTvMode || hint) && !window.location.hash.startsWith("#/tv")) void navigate("/tv");
+        else if (library.length === 0 && !prefs.setupDone && !window.location.hash.startsWith("#/tv")) void navigate("/setup");
       },
       () => undefined,
     );
@@ -139,6 +145,7 @@ export function AppShell() {
       <>
         <Outlet />
         <Toaster />
+        {isMac && <MacMenu />}
       </>
     );
   }
@@ -152,7 +159,7 @@ export function AppShell() {
         {messages().sidebar.skipToContent}
       </a>
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col bg-bg">
         <Topbar />
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
           <Outlet />
@@ -162,6 +169,7 @@ export function AppShell() {
       <AddGameDialog />
       <PickGameDialog />
       <Toaster />
+      {isMac && <MacMenu />}
     </div>
   );
 }

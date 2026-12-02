@@ -81,7 +81,9 @@ pub fn validate(settings: &AppSettings) -> AppResult<()> {
     if !["system", "light", "dark"].contains(&settings.appearance.theme.as_str()) {
         return invalid(tr!("Unbekanntes Design.", "Unknown theme."));
     }
-    if !["blue", "teal", "sage", "plum", "clay"].contains(&settings.appearance.accent.as_str()) {
+    if !["blue", "teal", "sage", "plum", "clay", "system"]
+        .contains(&settings.appearance.accent.as_str())
+    {
         return invalid(tr!("Unbekannte Akzentfarbe.", "Unknown accent colour."));
     }
     if !["de", "en"].contains(&settings.general.language.as_str()) {

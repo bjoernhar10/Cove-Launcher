@@ -244,6 +244,10 @@ pub struct GameTweaks {
     /// `mangohud` is on) and keep a summary per session.
     #[serde(default)]
     pub fps_log: bool,
+    /// Linux: cap the frame rate with `MangoHud`'s limiter (saves battery on
+    /// handhelds); None = no cap.
+    #[serde(default)]
+    pub fps_limit: Option<u32>,
 }
 
 impl Default for GameTweaks {
@@ -262,6 +266,7 @@ impl Default for GameTweaks {
             performance_mode: false,
             rtss: false,
             fps_log: false,
+            fps_limit: None,
         }
     }
 }
@@ -480,6 +485,16 @@ pub enum PadAction {
     Menu,
     View,
     Home,
+}
+
+/// The computer's battery (TV mode status bar).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PowerStatus {
+    /// 0 to 100.
+    pub percent: u8,
+    /// On power (charging or full).
+    pub charging: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

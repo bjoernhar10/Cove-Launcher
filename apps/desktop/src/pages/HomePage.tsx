@@ -1,6 +1,6 @@
 import { useMessages } from "../i18n/index.ts";
 import type { LibraryItem } from "@cove/shared";
-import { Compass, Dices, ExternalLink, Library, Medal, Plus, Trophy } from "lucide-react";
+import { Compass, Dices, ExternalLink, Library, Medal, Plus, Search, Trophy } from "lucide-react";
 import { Link } from "react-router";
 import { api } from "../api/index.ts";
 import { GameCard, GameCardSkeleton } from "../components/game/GameCard.tsx";
@@ -86,6 +86,9 @@ function ContinuePlaying() {
             description={t.home.welcomeText}
             actions={
               <>
+                <ButtonLink to="/setup" icon={Search}>
+                  {t.setup.findGames}
+                </ButtonLink>
                 <ButtonLink to="/settings/accounts">{t.home.connectStore}</ButtonLink>
                 <Button
                   variant="primary"

@@ -10,6 +10,7 @@ interface Formatters {
   month: Intl.DateTimeFormat;
   monthLong: Intl.DateTimeFormat;
   weekdayLong: Intl.DateTimeFormat;
+  time: Intl.DateTimeFormat;
 }
 
 const cache = new Map<string, Formatters>();
@@ -29,6 +30,7 @@ function fmt(): Formatters {
       month: new Intl.DateTimeFormat(tag, { month: "short", timeZone: "UTC" }),
       monthLong: new Intl.DateTimeFormat(tag, { month: "long", year: "numeric", timeZone: "UTC" }),
       weekdayLong: new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }),
+      time: new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit" }),
     };
     cache.set(tag, f);
   }
@@ -83,6 +85,11 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
 
 export function formatDate(iso: string): string {
   return fmt().dateLong.format(new Date(iso));
+}
+
+/** The local clock time: "14:05" (German), "02:05 PM" (English). */
+export function formatTime(date: Date): string {
+  return fmt().time.format(date);
 }
 
 export function formatDateShort(iso: string): string {

@@ -308,6 +308,11 @@ async fn library_flow_with_frontend_payloads() {
     let pads: Vec<Value> = invoke(&app, "gamepad_list", json!({}));
     assert_eq!(pads, Vec::<Value>::new());
     let _: bool = invoke(&app, "system_tv_hint", json!({}));
+    invoke_raw(&app, "window_title_double_click", json!({})).unwrap();
+    let accent: Value = invoke(&app, "system_accent", json!({}));
+    assert!(accent.is_null() || accent.is_string());
+    let power: Value = invoke(&app, "system_power", json!({}));
+    assert!(power.is_null() || power["percent"].as_u64() <= Some(100));
     let _: Value = invoke(
         &app,
         "window_set_fullscreen",
@@ -328,6 +333,10 @@ async fn library_flow_with_frontend_payloads() {
     let year: Value = invoke(&app, "stats_overview", json!({ "year": 2026 }));
     assert_eq!(year["year"], 2026);
     assert!(year["finishedGames"].as_array().is_some());
+    let detected: Vec<Value> = invoke(&app, "library_import_detect", json!({}));
+    assert!(detected
+        .iter()
+        .all(|found| found["found"].as_u64() > Some(0)));
     let missing = invoke_raw(
         &app,
         "library_import_apply",

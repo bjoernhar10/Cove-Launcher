@@ -595,6 +595,15 @@ async fn write_options(
             "The gamescope resolution must be between 160 and 15360 pixels."
         )));
     }
+    if tweaks
+        .fps_limit
+        .is_some_and(|fps| !(10..=500).contains(&fps))
+    {
+        return Err(AppError::InvalidInput(tr!(
+            "Die Bildratengrenze muss zwischen 10 und 500 liegen.",
+            "The frame rate cap must be between 10 and 500."
+        )));
+    }
     let wine_prefix = checked_path(options.wine_prefix.as_deref(), true)?;
     let wine_binary = checked_path(options.wine_binary.as_deref(), false)?;
     let launch_url = checked_launch_url(options.launch_url.as_deref())?;
@@ -933,6 +942,20 @@ pub(crate) mod tests {
         };
         assert!(matches!(
             update(&pool, &item.game.id, &too_small).await,
+            Err(AppError::InvalidInput(_))
+        ));
+        let too_fast = LibraryUpdate {
+            launch_options: Some(LaunchOptions {
+                tweaks: crate::models::GameTweaks {
+                    fps_limit: Some(5),
+                    ..crate::models::GameTweaks::default()
+                },
+                ..LaunchOptions::default()
+            }),
+            ..LibraryUpdate::default()
+        };
+        assert!(matches!(
+            update(&pool, &item.game.id, &too_fast).await,
             Err(AppError::InvalidInput(_))
         ));
 

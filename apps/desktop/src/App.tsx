@@ -10,9 +10,10 @@ import { applyAppearance, usePreferences } from "./stores/preferences.ts";
 /** Keeps <html data-theme/data-accent> in sync with the preferences. */
 function useAppearance(): void {
   const accent = usePreferences((s) => s.accent);
+  const systemAccent = usePreferences((s) => s.systemAccent);
   useEffect(() => {
-    applyAppearance(accent);
-  }, [accent]);
+    applyAppearance(accent, systemAccent);
+  }, [accent, systemAccent]);
 }
 
 export function App() {

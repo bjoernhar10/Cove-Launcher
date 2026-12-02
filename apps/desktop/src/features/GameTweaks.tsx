@@ -1,7 +1,7 @@
 import type { GameTools, Platform, GameTweaks as Tweaks } from "@cove/shared";
 import { api } from "../api/index.ts";
 import { LoadingRegion, Skeleton } from "../components/ui/Feedback.tsx";
-import { Input, Switch } from "../components/ui/Field.tsx";
+import { Input, Select, Switch } from "../components/ui/Field.tsx";
 import { useQuery } from "../hooks/useQuery.ts";
 import { useMessages } from "../i18n/index.ts";
 
@@ -31,6 +31,9 @@ function Row({ title, description, checked, onChange, missing = false, missingTe
     </div>
   );
 }
+
+/** Frame rate caps offered (handhelds: 30, 40 and 45 save the most battery). */
+const FPS_LIMITS = ["30", "40", "45", "60", "90", "120", "144"] as const;
 
 /** A whole number from a text field; empty or nonsense = null. */
 function pixels(text: string): number | null {
@@ -147,6 +150,24 @@ function LinuxTweaks({ value, onChange, proton }: Omit<Props, "platform">) {
               set({ fpsLog });
             }}
           />
+          <div className="flex items-start justify-between gap-8 py-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-fg">{t.tweaks.fpsLimit}</p>
+              <p className="mt-1 text-xs text-fg-muted">
+                {installed.mangohud || value.fpsLimit !== null ? t.tweaks.fpsLimitText : `${t.tweaks.fpsLimitText} ${t.tweaks.notInstalled}`}
+              </p>
+            </div>
+            <Select
+              aria-label={t.tweaks.fpsLimit}
+              className="w-32 shrink-0"
+              disabled={!installed.mangohud && value.fpsLimit === null}
+              value={value.fpsLimit === null ? "off" : String(value.fpsLimit)}
+              options={[{ value: "off", label: t.tweaks.fpsLimitOff }, ...FPS_LIMITS.map((fps) => ({ value: fps, label: t.tweaks.fps(fps) }))]}
+              onChange={(choice) => {
+                set({ fpsLimit: choice === "off" ? null : Number(choice) });
+              }}
+            />
+          </div>
           <Row
             title="GameMode"
             description={t.tweaks.gamemode}

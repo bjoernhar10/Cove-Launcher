@@ -144,6 +144,8 @@ export interface GameTweaks {
   rtss: boolean;
   /** Linux: record frame rates with MangoHud's logger (hidden unless `mangohud` is on). */
   fpsLog: boolean;
+  /** Linux: cap the frame rate with MangoHud's limiter (saves battery on handhelds); null = no cap. */
+  fpsLimit: number | null;
 }
 
 /** Which game tools are installed (Linux: MangoHud, GameMode, gamescope; Windows: RivaTuner Statistics Server). */
@@ -566,6 +568,14 @@ export type PadAction =
   | "menu"
   | "view"
   | "home";
+
+/** The computer's battery (TV mode status bar). */
+export interface PowerStatus {
+  /** 0 to 100. */
+  percent: number;
+  /** On power (charging or full). */
+  charging: boolean;
+}
 
 export interface GamepadInfo {
   id: number;
@@ -1112,7 +1122,8 @@ export interface PluginGameInput {
 
 export type ThemePreference = "system" | "light" | "dark";
 
-export type AccentColor = "blue" | "teal" | "sage" | "plum" | "clay";
+/** `system` (macOS): the system accent colour, shown as the nearest of the five. */
+export type AccentColor = "blue" | "teal" | "sage" | "plum" | "clay" | "system";
 
 export type Language = "de" | "en";
 

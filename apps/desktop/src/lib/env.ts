@@ -15,3 +15,9 @@ export const isMac: boolean = detectPlatform() === "macos";
 
 /** "Ctrl" or "⌘" for keyboard hints. */
 export const modKeyLabel: string = isMac ? "⌘" : "Ctrl";
+
+/** "Alt" or "⌥" for keyboard hints. */
+export const altKeyLabel: string = isMac ? "⌥" : "Alt";
+
+/** "Shift" or "⇧" for keyboard hints. */
+export const shiftKeyLabel: string = isMac ? "⇧" : "Shift";

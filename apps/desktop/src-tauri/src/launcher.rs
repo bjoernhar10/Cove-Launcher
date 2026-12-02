@@ -459,7 +459,8 @@ fn apply_tweaks(
         .as_deref()
         .filter(|_| tweaks.fps_log)
         .and_then(mangohud_log_config);
-    if tweaks.mangohud || fps_log.is_some() {
+    let fps_limit = tweaks.fps_limit.filter(|fps| *fps > 0);
+    if tweaks.mangohud || fps_log.is_some() || fps_limit.is_some() {
         let path = host
             .tools
             .mangohud
@@ -467,18 +468,23 @@ fn apply_tweaks(
             .ok_or_else(|| tool_missing("MangoHud"))?;
         command.push(text(path));
     }
-    if let Some(folder) = fps_log {
+    if fps_log.is_some() || fps_limit.is_some() {
         // `read_cfg` keeps the user's own MangoHud config when the overlay is
-        // on; recording alone shows nothing.
-        let shown = if tweaks.mangohud {
-            "read_cfg"
+        // on; recording or a cap alone shows nothing.
+        let mut config = vec![if tweaks.mangohud {
+            "read_cfg".to_owned()
         } else {
-            "no_display"
-        };
-        env.push((
-            "MANGOHUD_CONFIG".into(),
-            format!("{shown},output_folder={folder},autostart_log=1,log_interval=100"),
-        ));
+            "no_display".to_owned()
+        }];
+        if let Some(fps) = fps_limit {
+            config.push(format!("fps_limit={fps}"));
+        }
+        if let Some(folder) = fps_log {
+            config.push(format!(
+                "output_folder={folder},autostart_log=1,log_interval=100"
+            ));
+        }
+        env.push(("MANGOHUD_CONFIG".into(), config.join(",")));
     }
     if command.is_empty() {
         return Ok((program, args));
@@ -583,6 +589,7 @@ fn proton_command(
     ))
 }
 
+#[allow(clippy::too_many_lines)] // one branch per kind of start file
 pub fn plan(target: &LaunchTarget, host: &HostEnv) -> AppResult<LaunchPlan> {
     if let Some(plan) = store_client_plan(target).or_else(|| launcher_link_plan(target)) {
         return Ok(plan);
@@ -646,6 +653,11 @@ pub fn plan(target: &LaunchTarget, host: &HostEnv) -> AppResult<LaunchPlan> {
                     tr!("Das ist ein Windows-Spiel. Wähle in den Einstellungen des Spiels unter „Kompatibilität“ Proton oder Wine.", "This is a Windows game. Choose Proton or Wine under “Compatibility” in the game's settings."),
                 ))
             }
+            CompatibilityTool::Wine if host.platform == Platform::Macos
+                && crossover_bottle(&target.options).is_some() =>
+            {
+                crossover_command(&target.options, executable)
+            }
             CompatibilityTool::Wine => {
                 let options = &target.options;
                 if options.wine_prefix.is_some() {
@@ -661,6 +673,17 @@ pub fn plan(target: &LaunchTarget, host: &HostEnv) -> AppResult<LaunchPlan> {
             }
             CompatibilityTool::Proton => proton_command(target, host, executable, cwd.as_deref(), &mut env)?,
         }
+    } else if has_ext("app") && host.platform == Platform::Macos {
+        // An app bundle starts through Launch Services; `-W` waits until it quits (playtime).
+        (
+            PathBuf::from("open"),
+            vec![
+                "-W".into(),
+                "-a".into(),
+                executable.to_owned(),
+                "--args".into(),
+            ],
+        )
     } else {
         (exe.clone(), Vec::new())
     };
@@ -1176,6 +1199,44 @@ impl Launcher {
             }
         }
     }
+}
+
+/// A file a game can start from; on macOS also an app bundle (a folder).
+pub fn is_startable(path: &Path) -> bool {
+    path.is_file()
+        || (cfg!(target_os = "macos")
+            && path.is_dir()
+            && path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("app")))
+}
+
+/// `CrossOver`'s own Wine (macOS), used when the game sets no Wine program.
+const CROSSOVER_WINE: &str =
+    "/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine";
+
+/// The `CrossOver` bottle a game's Wine prefix points at
+/// (`…/CrossOver/Bottles/<bottle>`), by name.
+fn crossover_bottle(options: &LaunchOptions) -> Option<String> {
+    let prefix = Path::new(options.wine_prefix.as_deref()?);
+    let bottles = prefix.parent()?;
+    let is_crossover =
+        bottles.file_name()? == "Bottles" && bottles.parent()?.file_name()? == "CrossOver";
+    is_crossover.then(|| prefix.file_name()?.to_str().map(str::to_owned))?
+}
+
+/// `wine --bottle <bottle> <game>`: `CrossOver` picks the bottle itself (no `WINEPREFIX`).
+fn crossover_command(options: &LaunchOptions, executable: &str) -> (PathBuf, Vec<String>) {
+    let bottle = crossover_bottle(options).unwrap_or_default();
+    let wine = options
+        .wine_binary
+        .as_deref()
+        .filter(|w| !w.is_empty())
+        .unwrap_or(CROSSOVER_WINE);
+    (
+        PathBuf::from(wine),
+        vec!["--bottle".into(), bottle, executable.to_owned()],
+    )
 }
 
 #[cfg(test)]
@@ -1711,6 +1772,76 @@ mod tests {
             panic!()
         };
         assert_eq!(program, PathBuf::from("/g/game.sh"));
+    }
+
+    #[test]
+    fn macos_starts_app_bundles_through_open_and_waits() {
+        let t = target(StoreSource::Manual, Some("/Applications/Game.app"), None);
+        let LaunchPlan::Process { program, args, .. } =
+            plan(&t, &host(Platform::Macos, &[])).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(program, PathBuf::from("open"));
+        assert_eq!(args, ["-W", "-a", "/Applications/Game.app", "--args"]);
+    }
+
+    #[test]
+    fn macos_runs_games_in_a_crossover_bottle_with_its_wine() {
+        let mut t = target(StoreSource::Manual, Some("/u/Bottles/game.exe"), None);
+        t.options.compatibility_tool = CompatibilityTool::Wine;
+        t.options.wine_prefix =
+            Some("/Users/me/Library/Application Support/CrossOver/Bottles/Steam".into());
+        let LaunchPlan::Process {
+            program, args, env, ..
+        } = plan(&t, &host(Platform::Macos, &[])).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(program, PathBuf::from(CROSSOVER_WINE));
+        assert_eq!(args, ["--bottle", "Steam", "/u/Bottles/game.exe"]);
+        assert!(!env.iter().any(|(k, _)| k == "WINEPREFIX"));
+
+        // Any other prefix stays plain Wine.
+        t.options.wine_prefix = Some("/Users/me/.wine".into());
+        assert_eq!(crossover_bottle(&t.options), None);
+    }
+
+    #[test]
+    fn a_frame_rate_cap_runs_mangohud_with_its_limiter() {
+        let mut t = target(StoreSource::Manual, Some("/g/game.sh"), None);
+        t.options.tweaks.fps_limit = Some(40);
+        let mut host = host(Platform::Linux, &[]);
+        // Without MangoHud the start stops with a message.
+        assert!(plan(&t, &host).is_err());
+        host.tools.mangohud = Some(PathBuf::from("/usr/bin/mangohud"));
+        let LaunchPlan::Process {
+            program, args, env, ..
+        } = plan(&t, &host).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(program, PathBuf::from("/usr/bin/mangohud"));
+        assert_eq!(args, ["/g/game.sh"]);
+        let config = |env: &[(String, String)]| {
+            env.iter()
+                .find(|(k, _)| k == "MANGOHUD_CONFIG")
+                .map(|(_, v)| v.clone())
+                .unwrap()
+        };
+        assert_eq!(config(&env), "no_display,fps_limit=40");
+
+        // With the overlay and the recording: one config for all three.
+        t.options.tweaks.mangohud = true;
+        t.options.tweaks.fps_log = true;
+        host.fps_log_dir = Some(PathBuf::from("/data/fps-logs/g"));
+        let LaunchPlan::Process { env, .. } = plan(&t, &host).unwrap() else {
+            panic!()
+        };
+        assert_eq!(
+            config(&env),
+            "read_cfg,fps_limit=40,output_folder=/data/fps-logs/g,autostart_log=1,log_interval=100"
+        );
     }
 
     #[test]

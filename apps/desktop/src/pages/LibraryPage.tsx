@@ -2,7 +2,7 @@ import { localized, useMessages } from "../i18n/index.ts";
 import type { Collection, LibraryItem, TimeToBeat } from "@cove/shared";
 import { Dices, Folder, Hourglass, LayoutGrid, Library, List, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api } from "../api/index.ts";
 import { AchievementMeter } from "../components/game/AchievementMeter.tsx";
 import { COVER_GRID, GameCardSkeleton } from "../components/game/GameCard.tsx";
@@ -21,6 +21,8 @@ import { inBand, LENGTHS } from "../lib/lengths.ts";
 import { useMainVirtualizer, VIRTUALIZE_FROM } from "../hooks/useMainVirtualizer.ts";
 import { useQuery } from "../hooks/useQuery.ts";
 import { cx } from "../lib/cx.ts";
+import { inTauri, isMac } from "../lib/env.ts";
+import { popupNativeMenu } from "../components/layout/macWindow.ts";
 import { formatNumber, formatPlaytime, formatRelative } from "../lib/format.ts";
 import { SOURCE_LABELS } from "../lib/labels.ts";
 import {
@@ -303,10 +305,6 @@ export function LibraryPage() {
   const collection = collections.find((c) => collectionGroup(c.id) === storedGroup) ?? null;
   // A stored collection that is gone (or not loaded yet) shows the whole library.
   const group: BuiltinGroup = isBuiltin(storedGroup) ? storedGroup : "all";
-  const openMenu = useCallback<MenuHandler>((item, anchor) => {
-    setMenu({ item, anchor });
-  }, []);
-
   const { update } = query;
   const setFavorite = useCallback<FavoriteHandler>(
     (item, favorite) => {
@@ -322,6 +320,36 @@ export function LibraryPage() {
       );
     },
     [update],
+  );
+  const navigate = useNavigate();
+  const openMenu = useCallback<MenuHandler>(
+    (item, anchor) => {
+      if (!isMac || !inTauri) {
+        setMenu({ item, anchor });
+        return;
+      }
+      // macOS: the system's own context menu; collections still open Cove's panel.
+      popupNativeMenu([
+        { text: t.macMenu.open, action: () => void navigate(`/library/${item.game.id}`) },
+        {
+          text: t.macMenu.favorite,
+          checked: item.entry.favorite,
+          action: () => {
+            setFavorite(item, !item.entry.favorite);
+          },
+        },
+        "separator",
+        {
+          text: t.macMenu.collections,
+          action: () => {
+            setMenu({ item, anchor });
+          },
+        },
+      ]).catch(() => {
+        setMenu({ item, anchor });
+      });
+    },
+    [navigate, setFavorite, t],
   );
 
   const all = useMemo(() => (query.status === "success" ? query.data : []), [query.status, query.data]);

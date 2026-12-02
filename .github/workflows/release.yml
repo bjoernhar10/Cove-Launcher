@@ -1,6 +1,6 @@
 # Desktop builds: Linux on x86_64 and ARM (AppImage, .deb, .rpm), Windows
 # (MSI, NSIS) and macOS on Apple Silicon and Intel (.dmg, plus the .app archive
-# for the updater; not signed with an Apple Developer ID yet). Every build runs
+# for the updater; signed and notarized only when the Apple secrets below are set). Every build runs
 # natively on a runner of its architecture, so the sidecars (PyInstaller, .NET
 # Native AOT) are built for it too.
 #
@@ -17,6 +17,14 @@
 # Secrets (Settings → Secrets and variables → Actions), only needed for tags:
 #   TAURI_SIGNING_PRIVATE_KEY           contents of ~/.tauri/cove-updater.key
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (empty for the generated key)
+#
+# Optional, macOS signing and notarization (docs/macos.md). Without
+# APPLE_CERTIFICATE the macOS builds stay unsigned, as before:
+#   APPLE_CERTIFICATE           the Developer ID Application certificate (.p12), base64
+#   APPLE_CERTIFICATE_PASSWORD  its export password
+#   APPLE_SIGNING_IDENTITY      e.g. "Developer ID Application: Name (TEAMID)" (optional)
+#   APPLE_ID, APPLE_PASSWORD    Apple ID and an app-specific password, for notarization
+#   APPLE_TEAM_ID               the team id
 name: Build
 
 on:
@@ -121,6 +129,28 @@ jobs:
           python-version: "3.12"
 
       - run: npm ci
+
+      # Only with the secrets: an empty APPLE_CERTIFICATE would make the bundler try to sign.
+      - name: macOS signing and notarization (when configured)
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "No APPLE_CERTIFICATE: the macOS build stays unsigned."
+            exit 0
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then
+              delimiter="EOF_$(openssl rand -hex 8)"
+              printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "${!name}" "$delimiter" >> "$GITHUB_ENV"
+            fi
+          done
 
       # `beforeBuildCommand` builds both sidecars (PyInstaller, .NET) and the UI.
       - name: Build (workflow artifacts)

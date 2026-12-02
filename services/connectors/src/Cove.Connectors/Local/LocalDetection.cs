@@ -37,6 +37,8 @@ public static class LocalDetection
             yield return Path.Combine(env.Home, ".steam", "steam");
             yield return Path.Combine(env.Home, ".local", "share", "Steam");
             yield return Path.Combine(env.Home, ".var", "app", "com.valvesoftware.Steam", "data", "Steam");
+            // macOS
+            yield return Path.Combine(env.Home, "Library", "Application Support", "Steam");
         }
     }
 
@@ -140,12 +142,14 @@ public static class LocalDetection
         return [.. games.Values.OrderBy(g => g.Title, StringComparer.OrdinalIgnoreCase)];
     }
 
-    // ───────────── Heroic / Legendary (Linux) ─────────────
+    // ───────────── Heroic / Legendary (Linux, macOS) ─────────────
 
     private static IEnumerable<string> HeroicConfigDirs(LocalEnvironment env)
     {
         yield return Path.Combine(env.Home, ".config", "heroic");
         yield return Path.Combine(env.Home, ".var", "app", "com.heroicgameslauncher.hgl", "config", "heroic");
+        // macOS
+        yield return Path.Combine(env.Home, "Library", "Application Support", "heroic");
     }
 
     /// <summary>Heroic's GOG installs (gog_store/installed.json).</summary>

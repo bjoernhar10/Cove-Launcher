@@ -26,11 +26,13 @@ mod importer;
 mod launcher;
 mod librarysync;
 mod litedb;
+mod macos;
 mod models;
 mod mods;
 mod mover;
 mod news;
 mod plugins;
+mod power;
 mod prefix;
 mod prices;
 mod proton;
@@ -99,6 +101,10 @@ macro_rules! cove_handlers {
             $crate::commands::stats_overview,
             $crate::commands::gamepad_list,
             $crate::commands::system_tv_hint,
+            $crate::commands::system_power,
+            $crate::commands::window_title_double_click,
+            $crate::commands::app_quit,
+            $crate::commands::system_accent,
             $crate::commands::window_set_fullscreen,
             $crate::commands::wishlist_list,
             $crate::commands::wishlist_add,
@@ -169,6 +175,7 @@ macro_rules! cove_handlers {
             $crate::commands::data_export,
             $crate::commands::data_import_pick,
             $crate::commands::data_import,
+            $crate::commands::library_import_detect,
             $crate::commands::library_import_pick,
             $crate::commands::library_import_apply,
             $crate::commands::launchers_scan,
@@ -801,6 +808,7 @@ fn start_desktop(
 ) {
     desktop.set_hide_on_close(general.minimize_to_tray);
     desktop::install_tray(app.handle(), desktop);
+    macos::install_menu(app.handle());
     if let Err(e) = desktop::set_autostart(&desktop.autostart, general.launch_on_startup) {
         eprintln!("[cove] Autostart: {e}");
     }
@@ -809,7 +817,8 @@ fn start_desktop(
         let hidden = window.clone();
         window.on_window_event(move |event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if close.hides_on_close() {
+                // macOS: ⌘W and the red button only hide the window; the Dock brings it back.
+                if cfg!(target_os = "macos") || close.hides_on_close() {
                     api.prevent_close();
                     let _ = hidden.hide();
                 }
@@ -906,7 +915,38 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_menu_event(on_app_menu)
         .invoke_handler(cove_handlers!())
-        .run(tauri::generate_context!())
-        .expect("error while running Cove");
+        .build(tauri::generate_context!())
+        .expect("error while running Cove")
+        .run(on_run_event);
+}
+
+/// macOS: a click on the Dock icon brings the hidden window back.
+#[cfg(target_os = "macos")]
+fn on_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
+    if let tauri::RunEvent::Reopen { .. } = event {
+        desktop::show_main(app);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn on_run_event(_app: &tauri::AppHandle, _event: tauri::RunEvent) {}
+
+/// The macOS menu bar: links open here, everything else goes to the webview
+/// (`menu-action`), which knows the routes, dialogs and running downloads.
+fn on_app_menu(app: &tauri::AppHandle, event: tauri::menu::MenuEvent) {
+    match macos::menu_action(event.id().as_ref()) {
+        Some(macos::MenuAction::Open(url)) => {
+            use tauri_plugin_opener::OpenerExt;
+            if let Err(e) = app.opener().open_url(url, None::<&str>) {
+                eprintln!("[cove] Menü: {e}");
+            }
+        }
+        Some(macos::MenuAction::Webview(action)) => {
+            desktop::show_main(app);
+            let _ = app.emit(macos::MENU_ACTION_EVENT, action);
+        }
+        None => {}
+    }
 }

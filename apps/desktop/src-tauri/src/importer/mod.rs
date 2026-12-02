@@ -16,6 +16,25 @@ use crate::models::{LibraryImportKind, PlayStatus};
 
 pub use apply::{apply, preview};
 
+/// Playnite and GOG Galaxy at their usual places, with what an import would do.
+/// A launcher that isn't there or can't be read is left out.
+pub async fn detect(pool: &sqlx::SqlitePool) -> Vec<crate::models::LibraryImportPreview> {
+    let found = [
+        (LibraryImportKind::Playnite, playnite::default_dir()),
+        (LibraryImportKind::GogGalaxy, galaxy::default_file()),
+    ];
+    let mut previews = Vec::new();
+    for (kind, path) in found {
+        let Some(path) = path else { continue };
+        match preview(pool, &path, kind).await {
+            Ok(found) if found.found > 0 => previews.push(found),
+            Ok(_) => {}
+            Err(error) => eprintln!("[cove] {kind:?} ließ sich nicht lesen: {error}"),
+        }
+    }
+    previews
+}
+
 /// One game read from the other launcher, before it is matched to Cove.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ForeignGame {

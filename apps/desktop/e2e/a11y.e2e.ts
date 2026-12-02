@@ -17,6 +17,7 @@ const PAGES = [
   "/wishlist",
   "/stats",
   "/year",
+  "/setup",
   "/storage",
   "/settings/general",
   "/settings/appearance",

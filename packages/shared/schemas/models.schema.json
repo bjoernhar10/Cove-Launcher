@@ -36,12 +36,14 @@
       "type": "object"
     },
     "AccentColor": {
+      "description": "`system` (macOS): the system accent colour, shown as the nearest of the five.",
       "enum": [
         "blue",
         "teal",
         "sage",
         "plum",
-        "clay"
+        "clay",
+        "system"
       ],
       "type": "string"
     },
@@ -1881,6 +1883,13 @@
           "description": "Proton: Direct3D 9 to 11 through DXVK (off = WineD3D).",
           "type": "boolean"
         },
+        "fpsLimit": {
+          "description": "Linux: cap the frame rate with MangoHud's limiter (saves battery on handhelds); null = no cap.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "fpsLog": {
           "description": "Linux: record frame rates with MangoHud's logger (hidden unless `mangohud` is on).",
           "type": "boolean"
@@ -1948,7 +1957,8 @@
         "metalHud",
         "performanceMode",
         "rtss",
-        "fpsLog"
+        "fpsLog",
+        "fpsLimit"
       ],
       "type": "object"
     },
@@ -3438,6 +3448,25 @@
         "invalid"
       ],
       "type": "string"
+    },
+    "PowerStatus": {
+      "additionalProperties": false,
+      "description": "The computer's battery (TV mode status bar).",
+      "properties": {
+        "charging": {
+          "description": "On power (charging or full).",
+          "type": "boolean"
+        },
+        "percent": {
+          "description": "0 to 100.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent",
+        "charging"
+      ],
+      "type": "object"
     },
     "PrefixAction": {
       "description": "open = show the folder · reset = delete it (the next start creates a fresh one) · winetricks = start winetricks for it.",

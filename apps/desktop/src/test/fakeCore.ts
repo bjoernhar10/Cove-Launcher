@@ -3,6 +3,7 @@
  * Tauri's `mockIPC`. Keeps the UI tests independent of a running app.
  */
 import type {
+  AccentColor,
   GameSaveSync,
   GameNote,
   Screenshot,
@@ -23,6 +24,7 @@ import type {
   Game,
   GameBackups,
   GamepadInfo,
+  PowerStatus,
   GamePrice,
   FpsLog,
   GameShortcut,
@@ -83,6 +85,7 @@ export const FAKE_TWEAKS: GameTweaks = {
   performanceMode: false,
   rtss: false,
   fpsLog: false,
+  fpsLimit: null,
 };
 
 /** Rejects like the Rust core: an error carrying `kind` + `message`. */
@@ -301,6 +304,12 @@ export interface FakeCore {
   romFiles: Record<string, string[]>;
   gamepads: GamepadInfo[];
   tvHint: boolean;
+  /** The battery (`system_power`); null = none. */
+  power: PowerStatus | null;
+  /** macOS: the system accent as the nearest Cove accent. */
+  systemAccent: AccentColor | null;
+  /** `app_quit` was called. */
+  quit: boolean;
   fullscreen: boolean;
   wishlist: WishlistItem[];
   /** Prices per catalogue id; missing = not found on IsThereAnyDeal. */
@@ -339,6 +348,8 @@ export interface FakeCore {
   importFile: ImportPreview | null;
   /** Imports run (`data_import`). */
   imports: { path: string; settings: boolean }[];
+  /** What `library_import_detect` finds at the usual places. */
+  launcherImportsFound: LibraryImportPreview[];
   /** What `library_import_pick` returns; null = cancelled. */
   launcherImport: LibraryImportPreview | null;
   /** Launcher imports run (`library_import_apply`). */
@@ -493,6 +504,9 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
     romFiles: {},
     gamepads: [],
     tvHint: false,
+    power: null,
+    systemAccent: null,
+    quit: false,
     fullscreen: false,
     wishlist: [],
     prices: {},
@@ -513,6 +527,7 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
     openedScreenshots: [],
     modPick: null,
     imports: [],
+    launcherImportsFound: [],
     launcherImport: null,
     launcherImports: [],
     gameSizes: {},
@@ -666,6 +681,13 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
     stats_overview: ({ year }) => fakeStats(core.library, year),
     gamepad_list: () => core.gamepads,
     system_tv_hint: () => core.tvHint,
+    system_power: () => core.power,
+    window_title_double_click: () => null,
+    app_quit: () => {
+      core.quit = true;
+      return null;
+    },
+    system_accent: () => core.systemAccent,
     window_set_fullscreen: ({ fullscreen }) => {
       core.fullscreen = fullscreen;
       return null;
@@ -956,6 +978,7 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
       core.imports.push({ path, settings });
       return { gamesAdded: 1, gamesUpdated: 2, gamesSkipped: 3, sessionsAdded: 4, collectionsAdded: 0, wishlistAdded: 0, settings };
     },
+    library_import_detect: () => core.launcherImportsFound,
     library_import_pick: ({ kind }) => (core.launcherImport === null ? null : { ...core.launcherImport, kind }),
     library_import_apply: ({ path, kind }): LibraryImportResult => {
       core.launcherImports.push({ path, kind });
@@ -1040,7 +1063,10 @@ export function installFakeCore(library: LibraryItem[] = [fakeItem("tidewater", 
     connector_detect_local: ({ store }) => core.local.filter((g) => store === null || g.store === store),
     connector_import_library: ({ store }) => {
       const fresh = core.local.filter((g) => g.store === store && !g.inLibrary);
-      for (const g of fresh) g.inLibrary = true;
+      for (const g of fresh) {
+        g.inLibrary = true;
+        core.library.push(fakeItem(`${store}-${g.storeGameId}`, g.title, { source: store, storeGameId: g.storeGameId, installPath: g.installPath }));
+      }
       core.accounts[store].gameCount += fresh.length;
       return { store, added: fresh.length, updated: 0, total: fresh.length };
     },

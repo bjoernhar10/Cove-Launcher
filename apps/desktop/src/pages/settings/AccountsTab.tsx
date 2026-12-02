@@ -444,7 +444,8 @@ function LocalGames() {
   );
 }
 
-export function AccountsTab() {
+/** The store logins with their sync state: Settings → Accounts and the first-start setup. */
+export function StoreAccounts() {
   const t = useMessages();
   const query = useQuery("accounts", api.accounts.listAccounts);
   const [pending, setPending] = useState<Partial<Record<ConnectableStore, ConnectorLoginStart>>>({});
@@ -490,7 +491,7 @@ export function AccountsTab() {
   }
 
   return (
-    <Panel title={t.settings.tabs.accounts} description={t.accounts.description}>
+    <>
       {query.status === "loading" && <SettingsSkeleton />}
       {query.status === "error" && <ErrorState message={query.error} onRetry={query.retry} />}
       {query.status === "success" && (
@@ -513,16 +514,23 @@ export function AccountsTab() {
         </ul>
       )}
       <ItchAccount />
-      <p className="mt-4 text-xs text-fg-subtle">
-        {t.accounts.privacyNote}
-      </p>
-      <LocalGames />
+      <p className="mt-4 text-xs text-fg-subtle">{t.accounts.privacyNote}</p>
       <LogoutDialog
         account={loggingOut}
         onClose={() => {
           setLoggingOut(null);
         }}
       />
+    </>
+  );
+}
+
+export function AccountsTab() {
+  const t = useMessages();
+  return (
+    <Panel title={t.settings.tabs.accounts} description={t.accounts.description}>
+      <StoreAccounts />
+      <LocalGames />
     </Panel>
   );
 }

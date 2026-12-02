@@ -234,6 +234,14 @@ impl Desktop {
         self.hide_on_close.store(hide, Ordering::Relaxed);
     }
 
+    /// Rebuilds the macOS menu bar in the new UI language.
+    pub fn relabel_menu(&self) {
+        if let Some(app) = self.app.get().cloned() {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || crate::macos::install_menu(&handle));
+        }
+    }
+
     /// Rebuilds the tray menu (recent games, language).
     pub fn refresh(&self) {
         let Some(app) = self.app.get().cloned() else {

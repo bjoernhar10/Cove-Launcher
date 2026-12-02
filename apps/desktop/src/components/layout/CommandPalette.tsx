@@ -101,6 +101,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     nav.push({ id: "nav-/wishlist", group: t.palette.navigation, label: t.palette.goTo(t.wishlist.title), icon: Bookmark, run: go("/wishlist") });
     nav.push({ id: "nav-/storage", group: t.palette.navigation, label: t.palette.goTo(t.storage.title), icon: HardDrive, run: go("/storage") });
     nav.push({ id: "nav-/stats", group: t.palette.navigation, label: t.palette.goTo(t.stats.title), icon: ChartColumn, run: go("/stats") });
+    nav.push({ id: "nav-/setup", group: t.palette.navigation, label: t.palette.goTo(t.setup.open), icon: Search, run: go("/setup") });
     nav.push({ id: "nav-/year", group: t.palette.navigation, label: t.palette.goTo(t.year.open), icon: CalendarDays, run: go("/year") });
     const actions: Command[] = [
       {

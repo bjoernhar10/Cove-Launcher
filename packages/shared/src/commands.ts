@@ -4,6 +4,7 @@
  * Keep in sync with `apps/desktop/src-tauri/src/commands.rs`.
  */
 import type {
+  AccentColor,
   AboutInfo,
   UpdateCheck,
   UpdateProgress,
@@ -24,6 +25,7 @@ import type {
   PlayStats,
   PlayStatus,
   GamepadInfo,
+  PowerStatus,
   GamepadInput,
   WishlistItem,
   GamePrice,
@@ -126,6 +128,14 @@ export interface CoveCommands {
   stats_overview: { args: { year: number | null }; result: PlayStats };
   gamepad_list: { args: NoArgs; result: GamepadInfo[] };
   system_tv_hint: { args: NoArgs; result: boolean };
+  /** macOS: the system accent colour as the nearest Cove accent; null elsewhere. */
+  system_accent: { args: NoArgs; result: AccentColor | null };
+  /** Quits Cove (macOS menu bar). */
+  app_quit: { args: NoArgs; result: null };
+  /** Double click on the title bar: zoom, minimize or nothing (macOS system setting). */
+  window_title_double_click: { args: NoArgs; result: null };
+  /** The battery; null without one. */
+  system_power: { args: NoArgs; result: PowerStatus | null };
   window_set_fullscreen: { args: { fullscreen: boolean }; result: null };
   wishlist_list: { args: NoArgs; result: WishlistItem[] };
   wishlist_add: { args: { gameId: GameId }; result: WishlistItem };
@@ -162,6 +172,8 @@ export interface CoveCommands {
   data_import_pick: { args: NoArgs; result: ImportPreview | null };
   /** Merges an export into this Cove (never deletes); settings only with `settings`. */
   data_import: { args: { path: string; settings: boolean }; result: ImportResult };
+  /** Playnite and GOG Galaxy found at their usual places, with what an import would do. */
+  library_import_detect: { args: NoArgs; result: LibraryImportPreview[] };
   /** The user picks a Playnite library folder or a GOG Galaxy database. Null when cancelled. */
   library_import_pick: { args: { kind: LibraryImportKind }; result: LibraryImportPreview | null };
   /** Applies a preview: raises playtime, fills empty status and rating, adds favourites and collections. */
@@ -354,6 +366,8 @@ export interface CoveEvents {
   /** A library sync ran; `changed`: this computer's library changed. */
   "library-sync-changed": { changed: boolean };
   "game-state-changed": GameStateEvent;
+  /** An entry of the macOS menu bar (`settings`, `quit`, `nav-home` …). */
+  "menu-action": string;
   "downloads-changed": DownloadItem[];
   "download-progress": DownloadProgress;
   "library-match-changed": LibraryMatchEvent;

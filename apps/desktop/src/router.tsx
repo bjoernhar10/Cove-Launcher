@@ -59,6 +59,10 @@ export const routes = [
             lazy: async () => ({ Component: (await import("./pages/StatsPage.tsx")).StatsPage }),
           },
           {
+            path: "setup",
+            lazy: async () => ({ Component: (await import("./pages/SetupPage.tsx")).SetupPage }),
+          },
+          {
             path: "year",
             lazy: async () => ({ Component: (await import("./pages/YearPage.tsx")).YearPage }),
           },

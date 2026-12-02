@@ -84,16 +84,19 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.3.1" date="2026-12-02">
+    <release version="1.4.0" date="2026-12-02">
       <description>
-        <p>Fixes for the import from Playnite and GOG Galaxy.</p>
+        <p>A guided first start, handheld polish and a native feel on macOS.</p>
         <ul>
-          <li>The Playnite import reads real Playnite libraries (LiteDB 4 data files).</li>
-          <li>Playnite ratings (0 to 100) become the right number of stars.</li>
-          <li>Games imported as finished keep their last play date, so old games no longer
-          show up in this year's review.</li>
-          <li>The GOG Galaxy import only takes games from your own Galaxy library.</li>
-          <li>Large imports are faster.</li>
+          <li>First start: Cove finds games from stores, other launchers, Playnite and GOG Galaxy
+          in one step and walks you through the store logins.</li>
+          <li>TV mode adapts its size to the screen, shows the clock and the battery, and has a
+          quick menu to quit a running game.</li>
+          <li>A frame rate limit per game (MangoHud) saves battery on handhelds.</li>
+          <li>macOS: system title bar, a full menu bar, Dock badge and progress, native context
+          menus, the system accent colour and a new app icon.</li>
+          <li>Fixed: the Playnite import reads real Playnite libraries, ratings and finished
+          dates come over correctly, and the GOG Galaxy import only takes your own games.</li>
         </ul>
       </description>
     </release>

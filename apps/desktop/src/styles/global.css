@@ -41,9 +41,24 @@
     font-variant-numeric: tabular-nums;
   }
 
-  * {
+  /* macOS keeps its own overlay scroll bars and elastic scrolling. */
+  html:not([data-platform="macos"]) * {
     scrollbar-width: thin;
     scrollbar-color: var(--cove-border-strong) transparent;
+  }
+
+  /* macOS: the system font, and the window's vibrancy behind the sidebar
+     (the content column paints its own background). */
+  html[data-platform="macos"] {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  }
+
+  html[data-platform="macos"] body {
+    background: transparent;
+  }
+
+  html[data-platform="macos"] aside[data-sidebar] {
+    background: transparent;
   }
 
   dialog::backdrop {

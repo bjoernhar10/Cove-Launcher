@@ -7,6 +7,8 @@ import { useQuery } from "../../hooks/useQuery.ts";
 import { CoveLogo } from "../ui/CoveLogo.tsx";
 import { GameCover } from "../game/GameCover.tsx";
 import { cx } from "../../lib/cx.ts";
+import { isMac } from "../../lib/env.ts";
+import { dragRegion, useMacFullscreen } from "./macWindow.ts";
 import { formatPercent } from "../../lib/format.ts";
 import { selectActive, selectQueued, selectRunning, useDownloads } from "../../stores/downloads.ts";
 import { usePreferences } from "../../stores/preferences.ts";
@@ -156,21 +158,29 @@ export function Sidebar() {
   const items = useDownloads((s) => s.items);
   const pending = selectActive(items).length + selectQueued(items).length;
   const profile = useQuery("profile", api.system.getProfile);
+  const fullscreen = useMacFullscreen();
 
   return (
     <aside
       aria-label={t.sidebar.mainNav}
+      data-sidebar
       className={cx(
         "flex shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200 ease-out",
-        collapsed ? "w-16" : "w-60",
+        // macOS: wide enough for the traffic lights when collapsed.
+        collapsed ? (isMac ? "w-22" : "w-16") : "w-60",
       )}
     >
-      <div data-tauri-drag-region className={cx("flex h-12 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
-        <span data-tauri-drag-region className="flex items-center gap-2 text-lg font-semibold tracking-tight text-fg select-none">
-          <CoveLogo />
-          {collapsed ? <span className="sr-only">Cove</span> : "Cove"}
-        </span>
-      </div>
+      {isMac ? (
+        // macOS: the traffic lights sit here (`trafficLightPosition`); in full screen they are gone, and so is their row.
+        !fullscreen && <div {...dragRegion()} className="h-12 shrink-0" />
+      ) : (
+        <div data-tauri-drag-region className={cx("flex h-12 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
+          <span data-tauri-drag-region className="flex items-center gap-2 text-lg font-semibold tracking-tight text-fg select-none">
+            <CoveLogo />
+            {collapsed ? <span className="sr-only">Cove</span> : "Cove"}
+          </span>
+        </div>
+      )}
 
       <nav aria-label={t.sidebar.sections} className={cx("flex flex-col gap-1 pt-3", collapsed ? "px-0" : "px-3")}>
         {MAIN_NAV.map((item) => (
@@ -182,7 +192,7 @@ export function Sidebar() {
 
       {!collapsed && <RecentGames />}
 
-      <div className="flex-1" data-tauri-drag-region />
+      <div className="flex-1" {...dragRegion()} />
 
       <div className={cx("pb-3", collapsed ? "px-0" : "px-3")}>
         <SyncProblem collapsed={collapsed} />

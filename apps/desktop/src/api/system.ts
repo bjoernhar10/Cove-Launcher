@@ -1,4 +1,4 @@
-import type { AboutInfo, FolderInfo, GameTools, ImportPreview, ImportResult, LibraryImportKind, LibraryImportPreview, LibraryImportResult, SunshineStatus, UpdateCheck, UpdateProgress, UserProfile } from "@cove/shared";
+import type { AboutInfo, AccentColor, FolderInfo, GameTools, ImportPreview, ImportResult, LibraryImportKind, LibraryImportPreview, LibraryImportResult, SunshineStatus, UpdateCheck, UpdateProgress, UserProfile } from "@cove/shared";
 import { call, subscribe } from "./transport.ts";
 
 export function getProfile(): Promise<UserProfile> {
@@ -64,6 +64,11 @@ export function importData(path: string, settings: boolean): Promise<ImportResul
   return call("data_import", { path, settings });
 }
 
+/** Playnite and GOG Galaxy at their usual places (first start). */
+export function detectLauncherImports(): Promise<LibraryImportPreview[]> {
+  return call("library_import_detect", {});
+}
+
 /** The user picks a Playnite library folder or a GOG Galaxy database. Null when cancelled. */
 export function pickLauncherImport(kind: LibraryImportKind): Promise<LibraryImportPreview | null> {
   return call("library_import_pick", { kind });
@@ -87,4 +92,24 @@ export function sunshineSync(): Promise<SunshineStatus> {
 /** Takes Cove's games out of Sunshine's app list. */
 export function sunshineRemove(): Promise<SunshineStatus> {
   return call("sunshine_remove", {});
+}
+
+/** Double click on the title bar: zoom, minimize or nothing, as macOS is set up. */
+export async function titleDoubleClick(): Promise<void> {
+  await call("window_title_double_click", {});
+}
+
+/** Quits Cove (the macOS menu, after asking about running downloads). */
+export async function quit(): Promise<void> {
+  await call("app_quit", {});
+}
+
+/** An entry of the macOS menu bar was chosen (`settings`, `nav-home` …). */
+export function subscribeMenu(handler: (action: string) => void): () => void {
+  return subscribe("menu-action", handler);
+}
+
+/** macOS: the system accent colour as the nearest Cove accent; null elsewhere. */
+export function systemAccent(): Promise<AccentColor | null> {
+  return call("system_accent", {});
 }

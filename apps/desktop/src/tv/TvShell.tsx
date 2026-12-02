@@ -1,15 +1,32 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Ellipsis } from "lucide-react";
 import { api } from "../api/index.ts";
+import { Button } from "../components/ui/Button.tsx";
 import { CoveLogo } from "../components/ui/CoveLogo.tsx";
 import { PadGlyph, PadHints } from "../components/ui/PadGlyph.tsx";
 import { onPad } from "../hooks/useGamepadNavigation.ts";
 import { useHotkey } from "../hooks/useHotkey.ts";
 import { useMessages } from "../i18n/index.ts";
 import { cx } from "../lib/cx.ts";
+import { TvQuickMenu } from "./TvQuickMenu.tsx";
+import { tvScale } from "./scale.ts";
+import { TvStatus } from "./TvStatus.tsx";
 
-/** Everything is 1.5 times larger: the same type scale, readable from the sofa. */
-export const TV_SCALE = 1.5;
+/** The window's size, kept up to date: the TV scale follows it. */
+function useWindowScale(): number {
+  const [scale, setScale] = useState(() => tvScale(window.innerWidth, window.innerHeight));
+  useEffect(() => {
+    const update = () => {
+      setScale(tvScale(window.innerWidth, window.innerHeight));
+    };
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  return scale;
+}
 
 /**
  * The TV mode: full screen, large, made for controllers (Steam Deck, TV).
@@ -30,6 +47,8 @@ export function TvShell() {
     ],
     [t],
   );
+  const scale = useWindowScale();
+  const [menuOpen, setMenuOpen] = useState(false);
   const current = tabs.findIndex((tab, i) => (i === 0 ? location.pathname === "/tv" : location.pathname.startsWith(tab.to)));
 
   useEffect(() => {
@@ -42,6 +61,10 @@ export function TvShell() {
   useEffect(
     () =>
       onPad((action) => {
+        if (action === "view") {
+          setMenuOpen((open) => !open);
+          return;
+        }
         if (action !== "prevTab" && action !== "nextTab") return;
         const step = action === "nextTab" ? 1 : -1;
         const next = tabs[(Math.max(0, current) + step + tabs.length) % tabs.length];
@@ -58,7 +81,7 @@ export function TvShell() {
     <div className="fixed inset-0 overflow-hidden bg-bg" data-tv>
       <div
         className="flex flex-col"
-        style={{ zoom: TV_SCALE, width: `calc(100vw / ${String(TV_SCALE)})`, height: `calc(100vh / ${String(TV_SCALE)})` }}
+        style={{ zoom: scale, width: `calc(100vw / ${String(scale)})`, height: `calc(100vh / ${String(scale)})` }}
       >
         <header className="flex shrink-0 items-center gap-8 px-12 pt-8 pb-4">
           <span className="flex items-center gap-2 text-lg font-semibold tracking-tight text-fg">
@@ -84,6 +107,16 @@ export function TvShell() {
             ))}
             <PadGlyph action="nextTab" />
           </nav>
+          <TvStatus />
+          <Button
+            variant="ghost"
+            icon={Ellipsis}
+            iconOnly
+            label={t.tv.quickMenu}
+            onClick={() => {
+              setMenuOpen(true);
+            }}
+          />
         </header>
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-12 py-6 outline-none">
           <Outlet />
@@ -95,9 +128,16 @@ export function TvShell() {
               { action: "back", label: t.tv.back },
               { action: "tertiary", label: t.tv.toSearch },
               { action: "menu", label: t.tv.settings },
+              { action: "view", label: t.tv.quickMenu },
             ]}
           />
         </footer>
+        <TvQuickMenu
+          open={menuOpen}
+          onClose={() => {
+            setMenuOpen(false);
+          }}
+        />
       </div>
     </div>
   );

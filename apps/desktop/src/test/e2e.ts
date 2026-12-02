@@ -103,6 +103,14 @@ function realItem(game: Game, index: number): LibraryItem {
 const params = new URLSearchParams(window.location.search);
 const count = Number(params.get("games") ?? TITLES.length);
 const core = installFakeCore(demo ? demo.library.map(realItem) : Array.from({ length: count }, (_, i) => demoItem(i)));
+// A first start (`?games=0`): Lutris and Playnite know games too, for the setup.
+if (count === 0 && !demo) {
+  core.externalGames = [
+    { id: "lutris:1", launcher: "lutris", title: "Starfall", executablePath: "/home/alex/Games/starfall/Starfall.exe", windows: true, proton: false, winePrefix: "/home/alex/Games/starfall", wineBinary: null, arguments: "", playtimeMinutes: 240, installPath: null, launchUrl: null, inLibrary: false },
+  ];
+  core.launcherImportsFound = [{ kind: "playnite", path: "/home/alex/Playnite/library", found: 40, updated: 0, added: 0, skipped: 40 }];
+}
+
 // game-11 is a Windows game that runs with Proton (a GE-Proton build of its own).
 const windowsGame = core.library.find((item) => item.game.id === "game-11");
 if (windowsGame) {

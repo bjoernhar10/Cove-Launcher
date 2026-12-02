@@ -14,7 +14,7 @@ import { Check, ChevronRight, Download, ExternalLink, FolderOpen, FolderPlus, Fo
 import { useState, type SyntheticEvent, type ReactNode } from "react";
 import { Navigate, NavLink, useParams } from "react-router";
 import { api } from "../../api/index.ts";
-import { Button } from "../../components/ui/Button.tsx";
+import { Button, ButtonLink } from "../../components/ui/Button.tsx";
 import { Badge, EmptyState, ErrorState, ProgressBar } from "../../components/ui/Feedback.tsx";
 import { Field, Input, Select, SettingRow, Switch } from "../../components/ui/Field.tsx";
 import { Page } from "../../components/ui/Page.tsx";
@@ -32,7 +32,7 @@ import { useSettings } from "./useSettings.ts";
 import { useQuery } from "../../hooks/useQuery.ts";
 import { queryClient } from "../../lib/queryClient.ts";
 import { cx } from "../../lib/cx.ts";
-import { detectPlatform, modKeyLabel } from "../../lib/env.ts";
+import { detectPlatform, isMac, modKeyLabel } from "../../lib/env.ts";
 import { formatPercent } from "../../lib/format.ts";
 import { ACCENT_LABELS, PLATFORM_LABELS } from "../../lib/labels.ts";
 import { usePreferences } from "../../stores/preferences.ts";
@@ -124,6 +124,9 @@ function GeneralTab() {
             />
           </SettingRow>
         )}
+        <SettingRow title={t.setup.open} description={t.setup.openHint}>
+          <ButtonLink to="/setup">{t.setup.openButton}</ButtonLink>
+        </SettingRow>
       </Group>
       <DataTransfer />
       <LibraryImport />
@@ -132,10 +135,12 @@ function GeneralTab() {
   );
 }
 
-const ACCENTS = Object.keys(ACCENT_LABELS) as AccentColor[];
+// The system accent exists only on macOS.
+const ACCENTS = (Object.keys(ACCENT_LABELS) as AccentColor[]).filter((a) => a !== "system" || isMac);
 
 /** Swatch colors are the accent tokens themselves, applied via data-accent on a preview element. */
 function AccentSwatch({ accent, selected, onSelect }: { accent: AccentColor; selected: boolean; onSelect: () => void }) {
+  const systemAccent = usePreferences((s) => s.systemAccent);
   return (
     <button
       type="button"
@@ -147,7 +152,7 @@ function AccentSwatch({ accent, selected, onSelect }: { accent: AccentColor; sel
       className="flex flex-col items-center gap-2 rounded-md p-1"
     >
       <span
-        data-swatch={accent}
+        data-swatch={accent === "system" ? systemAccent : accent}
         className={cx(
           "flex size-8 items-center justify-center rounded-full bg-(--swatch) text-on-accent outline-offset-2",
           selected && "outline-2 outline-(--swatch)",

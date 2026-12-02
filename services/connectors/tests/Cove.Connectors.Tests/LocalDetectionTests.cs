@@ -64,6 +64,19 @@ public class LocalDetectionTests
     }
 
     [Fact]
+    public void FindsSteamGamesInTheMacSteamFolder()
+    {
+        using var tree = new TempTree();
+        tree.Write("Library/Application Support/Steam/steamapps/libraryfolders.vdf", "\"libraryfolders\" { }");
+        tree.Write("Library/Application Support/Steam/steamapps/appmanifest_620.acf", Acf("620", "Portal 2", "Portal 2"));
+
+        var games = LocalDetection.DetectSteam(new LocalEnvironment(tree.Root, null, IsWindows: false));
+
+        Assert.Equal(["Portal 2"], games.Select(g => g.Title));
+        Assert.EndsWith(Path.Combine("Steam", "steamapps", "common", "Portal 2"), games[0].InstallPath);
+    }
+
+    [Fact]
     public void FindsHeroicGogAndLegendaryGames()
     {
         using var tree = new TempTree();

@@ -62,7 +62,7 @@ pub async fn library_add_manual(
     input: ManualGameInput,
 ) -> AppResult<LibraryItem> {
     let path = input.executable_path.trim();
-    if !path.is_empty() && !Path::new(path).is_file() {
+    if !path.is_empty() && !crate::launcher::is_startable(Path::new(path)) {
         return Err(AppError::InvalidInput(tr!(
             "Datei nicht gefunden: {path}",
             "File not found: {path}"
@@ -194,6 +194,14 @@ pub async fn data_import(
         settings_changed(&state, &local, &loaded).await;
     }
     Ok(result)
+}
+
+/// Playnite and GOG Galaxy found at their usual places (first start). Nothing is written yet.
+#[tauri::command]
+pub async fn library_import_detect(
+    state: State<'_, AppState>,
+) -> AppResult<Vec<crate::models::LibraryImportPreview>> {
+    Ok(crate::importer::detect(&state.pool).await)
 }
 
 /// The user picks a Playnite folder or a GOG Galaxy database. Nothing is written yet.
@@ -419,7 +427,7 @@ pub async fn library_update(
     patch: LibraryUpdate,
 ) -> AppResult<LibraryItem> {
     if let Some(path) = patch.executable_path.as_deref().map(str::trim) {
-        if !path.is_empty() && !Path::new(path).is_file() {
+        if !path.is_empty() && !crate::launcher::is_startable(Path::new(path)) {
             return Err(AppError::InvalidInput(tr!(
                 "Datei nicht gefunden: {path}",
                 "File not found: {path}"
@@ -872,6 +880,55 @@ pub fn gamepad_list(state: State<'_, AppState>) -> Vec<crate::models::GamepadInf
 #[tauri::command]
 pub fn system_tv_hint() -> bool {
     crate::gamepad::tv_hint()
+}
+
+/// The battery for the TV mode's status bar; None without one.
+#[tauri::command]
+pub async fn system_power() -> AppResult<Option<crate::models::PowerStatus>> {
+    Ok(tokio::task::spawn_blocking(crate::power::read)
+        .await
+        .ok()
+        .flatten())
+}
+
+/// A double click on the title bar (macOS): zoom, minimize or nothing, as the
+/// system setting says. Elsewhere it maximizes or restores.
+#[tauri::command]
+pub fn window_title_double_click<R: Runtime>(app: AppHandle<R>) -> AppResult<()> {
+    use crate::macos::{global_default, title_double_click_action, TitleDoubleClick};
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    let action = title_double_click_action(global_default("AppleActionOnDoubleClick").as_deref());
+    let result = match action {
+        TitleDoubleClick::Nothing => Ok(()),
+        TitleDoubleClick::Minimize => window.minimize(),
+        TitleDoubleClick::Zoom => match window.is_maximized() {
+            Ok(true) => window.unmaximize(),
+            _ => window.maximize(),
+        },
+    };
+    result.map_err(|e| {
+        eprintln!("[cove] Titelleiste: {e}");
+        AppError::InvalidInput(tr!(
+            "Das Fenster ließ sich nicht ändern.",
+            "The window couldn't be changed."
+        ))
+    })
+}
+
+/// macOS: the system accent colour as the nearest Cove accent; `None` elsewhere.
+#[tauri::command]
+pub fn system_accent() -> Option<&'static str> {
+    cfg!(target_os = "macos").then(|| {
+        crate::macos::nearest_accent(crate::macos::global_default("AppleAccentColor").as_deref())
+    })
+}
+
+/// Quits Cove (macOS menu: after the webview asked about running downloads).
+#[tauri::command]
+pub fn app_quit<R: Runtime>(app: AppHandle<R>) {
+    app.exit(0);
 }
 
 /// The TV mode fills the screen.
@@ -1504,6 +1561,7 @@ async fn settings_changed(state: &AppState, before: &AppSettings, settings: &App
     }
     if before.general.language != settings.general.language {
         state.desktop.refresh();
+        state.desktop.relabel_menu();
     }
 }
 
@@ -1637,7 +1695,7 @@ pub async fn plugin_library_add<R: Runtime>(
         .filter(|p| !p.is_empty())
     {
         Some(path) => {
-            if !Path::new(path).is_file() {
+            if !crate::launcher::is_startable(Path::new(path)) {
                 return Err(AppError::InvalidInput(tr!(
                     "Datei nicht gefunden: {path}",
                     "File not found: {path}"
